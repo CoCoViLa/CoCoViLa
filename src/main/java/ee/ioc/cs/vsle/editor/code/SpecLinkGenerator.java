@@ -44,6 +44,7 @@ final class SpecLinkGenerator implements LinkGenerator {
     private SpecContext context;
     private final BiConsumer<File, Boolean> opener;
     private boolean shiftDown;
+    private File ownSource; // canonical
 
     private SpecLinkGenerator( SpecContext context, BiConsumer<File, Boolean> opener ) {
         this.context = context;
@@ -72,6 +73,11 @@ final class SpecLinkGenerator implements LinkGenerator {
         this.context = context;
     }
 
+    /** @param file the file the text is from, or null: its own class is not a link */
+    void setOwnSource( File file ) {
+        ownSource = file != null ? SpecContext.canonical( file ) : null;
+    }
+
     @Override
     public LinkGeneratorResult isLinkAtOffset( RSyntaxTextArea textArea, int offs ) {
         Document doc = textArea.getDocument();
@@ -95,7 +101,7 @@ final class SpecLinkGenerator implements LinkGenerator {
             return null;
         }
         File source = context.getSourceFile( text.substring( start, end ) );
-        if ( source == null ) {
+        if ( source == null || ownSource != null && SpecContext.canonical( source ).equals( ownSource ) ) {
             return null;
         }
         int sourceOffset = line.getStartOffset() + start;

@@ -164,7 +164,7 @@ public final class SpecContext {
         return false;
     }
 
-    private static File canonical( File file ) {
+    static File canonical( File file ) {
         try {
             return file.getCanonicalFile();
         } catch ( IOException e ) {
