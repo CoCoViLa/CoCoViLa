@@ -20,19 +20,17 @@ package ee.ioc.cs.vsle.synthesize;
  * #L%
  */
 
-import static org.hamcrest.CoreMatchers.containsString;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import ee.ioc.cs.vsle.ccl.CompileException;
 
@@ -52,16 +50,16 @@ public class SynthesisTest {
             "    double add(double a, double b) { return a + b; }\n" +
             "}\n";
 
-    @Rule
-    public TemporaryFolder packageDir = new TemporaryFolder();
+    @TempDir
+    File packageDir;
 
     private void component(String name, String source) throws IOException {
-        Files.write(new File(packageDir.getRoot(), name + ".java").toPath(),
+        Files.write(new File(packageDir, name + ".java").toPath(),
                 source.getBytes(StandardCharsets.UTF_8));
     }
 
     private SynthesizedProgram synthesize(String rootSpec, boolean computeAll) {
-        return SynthesizedProgram.fromSpec(packageDir.getRoot(), rootSpec, computeAll);
+        return SynthesizedProgram.fromSpec(packageDir, rootSpec, computeAll);
     }
 
     private static String root(String spec) {
@@ -138,12 +136,9 @@ public class SynthesisTest {
 
         assertEquals(7, synthesize(spec, false).run().get("p.b"));
 
-        try {
-            synthesize(spec, true).run();
-            fail("computing everything must also run the axiom that is not needed for the goal");
-        } catch (IllegalStateException expected) {
-            assertEquals("not needed for the goal", expected.getMessage());
-        }
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> synthesize(spec, true).run(),
+                "computing everything must also run the axiom that is not needed for the goal");
+        assertEquals("not needed for the goal", e.getMessage());
     }
 
     /**
@@ -171,7 +166,7 @@ public class SynthesisTest {
                 // advance the counter
             }
             SynthesizedProgram program = synthesize(spec, false).run(10.0, 3.0);
-            assertEquals("variable numbering starting at slot " + slot, 7.0, (Double) program.get("d.diff"), 0);
+            assertEquals(7.0, (Double) program.get("d.diff"), 0, "variable numbering starting at slot " + slot);
         }
     }
 
@@ -260,12 +255,8 @@ public class SynthesisTest {
         SynthesizedProgram program = synthesize(root(
                 "Broken x;\n" +
                 "x.a = 1;"), true);
-        try {
-            program.compile();
-            fail("expected a compilation error");
-        } catch (CompileException e) {
-            assertThat(e.getMessage(), containsString("Type mismatch: cannot convert from String to int"));
-        }
+        CompileException e = assertThrows(CompileException.class, program::compile);
+        assertTrue(e.getMessage().contains("Type mismatch: cannot convert from String to int"), e.getMessage());
     }
 
     @Test

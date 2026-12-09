@@ -26,33 +26,52 @@ import ee.ioc.cs.vsle.vclass.Alias;
 import ee.ioc.cs.vsle.vclass.ClassField;
 import org.antlr.v4.runtime.ANTLRInputStream;
 import org.antlr.v4.runtime.CharStream;
-import org.junit.Before;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.opentest4j.TestAbortedException;
 
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * @author Pavel Grigorenko
  */
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{2}")
+@MethodSource("data")
 public abstract class AbstractParserTest {
 
-  @Parameterized.Parameter(value = 0)
+  @Parameter(0)
   public TestSpecLoader specificationLoader;
-  @Parameterized.Parameter(value = 1)
+  @Parameter(1)
   public TestSpecStorage specificationSourceProvider;
-  @Parameterized.Parameter(value = 2)
+  @Parameter(2)
   public String testRunId;
 
-  @Parameterized.Parameters(name = "{2}")
+  /**
+   * Prefixes failures with the parser they occurred with: the build log
+   * identifies an invocation of a parameterized class only by its index.
+   */
+  @RegisterExtension
+  final TestExecutionExceptionHandler parserNameInFailures = (context, failure) -> {
+    if (failure instanceof TestAbortedException) {
+      throw failure; // an assumption does not hold: the test is skipped
+    }
+    String message = failure instanceof AssertionError ? failure.getMessage() : failure.toString();
+    AssertionError named = new AssertionError("[" + testRunId + "] " + message, failure);
+    named.setStackTrace(failure.getStackTrace()); // keep pointing at the failing line
+    throw named;
+  };
+
   public static Collection<Object[]> data() {
     AntlrSpecProvider antlrSpecProvider = new AntlrSpecProvider();
     StringSpecProvider stringSpecProvider = new StringSpecProvider();
@@ -62,7 +81,7 @@ public abstract class AbstractParserTest {
             { new RegexParserTestSpecLoader(new SpecParser(stringSpecProvider)), stringSpecProvider, "REGEX parser" }});
   }
 
-  @Before
+  @BeforeEach
   public void init() {
     specificationSourceProvider.reset();
     specificationLoader.reset();
@@ -157,7 +176,7 @@ public abstract class AbstractParserTest {
   }
 
   protected void assertAlias(AnnotatedClass ac, String aliasName, String[] boundVars, String aliasType, boolean isWildcard) {
-    assertNotNull("Alias type cannot be null", aliasType);
+    assertNotNull(aliasType, "Alias type cannot be null");
     assertAliasType(ac, aliasName, aliasType);
     assertAliasBoundVars(ac, aliasName, boundVars);
     assertClassRelation(ac, RelType.TYPE_ALIAS, boundVars, vars(aliasName), "alias");
@@ -168,16 +187,16 @@ public abstract class AbstractParserTest {
 
   protected void assertAliasType(AnnotatedClass ac, String aliasName, String aliasType) {
     Alias alias = (Alias)ac.getFieldByName(aliasName);
-    assertEquals("alias var type is incorrect", aliasType, alias.getVarType());
+    assertEquals(aliasType, alias.getVarType(), "alias var type is incorrect");
   }
 
   protected void assertAliasBoundVars(AnnotatedClass ac, String aliasName, String[] boundVars) {
     Alias alias = (Alias)ac.getFieldByName(aliasName);
     if (alias.isWildcard()) {
-      assertEquals("wildcard alias should have no bound vars", 0, alias.getVars().size());
+      assertEquals(0, alias.getVars().size(), "wildcard alias should have no bound vars");
     }
     else {
-      assertEquals("number of bound variables in alias is incorrect", boundVars.length, alias.getVars().size());
+      assertEquals(boundVars.length, alias.getVars().size(), "number of bound variables in alias is incorrect");
     }
   }
 

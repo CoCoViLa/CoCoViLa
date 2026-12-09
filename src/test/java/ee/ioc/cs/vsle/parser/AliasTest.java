@@ -21,10 +21,10 @@ package ee.ioc.cs.vsle.parser;
  */
 
 import ee.ioc.cs.vsle.synthesize.*;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
 * @author Pavel Grigorenko
@@ -47,13 +47,12 @@ public class AliasTest extends AbstractParserTest {
     assertAlias(ac, "x", vars("a", "b", "c"));
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testAlias_redefine() {
     String spec = "int a, b, c;\n " +
             "alias x = (a, b);" +
             "x = [c];";
-    AnnotatedClass ac = loadSpec(spec);
-    assertAlias(ac, "x", vars("a", "b", "c"));
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -64,12 +63,12 @@ public class AliasTest extends AbstractParserTest {
     assertAlias(ac, "x", vars("a", "b", "c"), "String");
   }
 
-  @Test(expected = AliasException.class)
+  @Test
   public void testAlias_badType() {
     String spec = "String a, b;" +
                   "int c;\n " +
                   "alias (String) x = (a, b, c);";
-    loadSpec(spec);
+    assertThrows(AliasException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -136,7 +135,7 @@ public class AliasTest extends AbstractParserTest {
     assertAlias(ac, "x", vars("a", "b", "c"), "double");
   }
 
-  @Test(expected = AliasException.class)
+  @Test
   public void testAlias_twoLineDeclWithBadType() {
     assumeTrue(specificationLoader.isAntlrParser());
 
@@ -144,7 +143,7 @@ public class AliasTest extends AbstractParserTest {
             "String c;\n " +
             "alias (double) x;" +
             "x = (a, b, c);";
-    loadSpec(spec);
+    assertThrows(AliasException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -184,10 +183,10 @@ public class AliasTest extends AbstractParserTest {
     assertAlias(ac, "x", vars("*.a"), "String", true);
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testAlias_twoWildcards() {
     String spec = "alias x = (*.a, *.b);";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   @Test

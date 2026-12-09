@@ -20,12 +20,12 @@ package ee.ioc.cs.vsle.synthesize;
  * #L%
  */
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.File;
 import java.net.URISyntaxException;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * Runs the Scheme Editor's path without the GUI: the package is loaded from
