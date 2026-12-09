@@ -106,7 +106,6 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         tabbedPane = new JTabbedPane();
 
         if ( RuntimeProperties.isSyntaxHighlightingOn() ) {
-            // jta_spec = new JavaColoredTextPane();
             jta_spec = SyntaxDocument.createEditor();
         } else {
             JTextArea ta = new JTextArea();
@@ -144,7 +143,6 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         tabbedPane.addTab( "Specification", specText );
 
         if ( RuntimeProperties.isSyntaxHighlightingOn() ) {
-            // jta_generatedCode = new JavaColoredTextPane();
             jta_generatedCode = SyntaxDocument.createEditor();
         } else {
             JTextArea ta = new JTextArea();
@@ -227,16 +225,6 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         super.dispose();
 
         s_frames.remove( m_title );
-
-        if ( jta_spec != null && jta_spec instanceof JavaColoredTextPane ) {
-            ( (JavaColoredTextPane) jta_spec ).destroy();
-            jta_spec = null;
-        }
-
-        if ( jta_generatedCode != null && jta_generatedCode instanceof JavaColoredTextPane ) {
-            ( (JavaColoredTextPane) jta_generatedCode ).destroy();
-            jta_generatedCode = null;
-        }
 
         if ( m_lst != null ) {
             ProgramRunnerFeedbackEvent.unregisterListener( m_lst );
