@@ -27,11 +27,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import javax.swing.text.Segment;
+
 import org.antlr.v4.runtime.ANTLRInputStream;
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
 import org.antlr.v4.runtime.tree.TerminalNode;
+import org.fife.ui.rsyntaxtextarea.Token;
+import org.fife.ui.rsyntaxtextarea.TokenTypes;
 
 import ee.ioc.cs.vsle.parser.SpecificationLoader;
 import ee.ioc.cs.vsle.parser.generated.SpecificationLanguageBaseListener;
@@ -106,52 +110,62 @@ public final class SpecCompletions {
 
     /**
      * Whether {@code offset} is in specification text: inside a specification block (or
-     * anywhere, for statements), and not inside a comment or a string.
+     * anywhere, for statements), and not inside a comment or a string. The text is read as the
+     * editor highlights it, so a marker inside a Java string or comment, or inside a comment
+     * in the specification, starts nothing.
      */
     public static boolean isInSpecification( String text, int offset, CodeEditor.Content content ) {
-        int start;
-        if ( content == CodeEditor.Content.SPEC_STATEMENTS ) {
-            start = 0;
-        } else {
-            int marker = text.lastIndexOf( SpecTokenMaker.SPEC_START, offset - SpecTokenMaker.SPEC_START.length() );
-            if ( marker < 0 ) {
-                return false;
-            }
-            start = marker + SpecTokenMaker.SPEC_START.length();
+        SpecTokenMaker tokenMaker = content == CodeEditor.Content.SPEC_STATEMENTS ? new SpecTokenMaker.Statements()
+                : new SpecTokenMaker();
+        char[] chars = text.toCharArray();
+        int lineStart = text.lastIndexOf( '\n', offset - 1 ) + 1;
+        int state = TokenTypes.NULL;
+        for ( int start = 0; start < lineStart; ) {
+            int end = text.indexOf( '\n', start );
+            state = tokenMaker.getLastTokenTypeOnLine( new Segment( chars, start, end - start ), state );
+            start = end + 1;
         }
-        // scan from the start of the specification to the offset for comments and strings
-        int i = start;
-        while ( i < offset ) {
-            char c = text.charAt( i );
-            char next = i + 1 < text.length() ? text.charAt( i + 1 ) : 0;
-            if ( content == CodeEditor.Content.JAVA && text.startsWith( SpecTokenMaker.SPEC_END, i ) ) {
-                return false; // the specification ended before the offset
-            } else if ( c == '/' && next == '/' ) {
-                int lineEnd = text.indexOf( '\n', i );
-                if ( lineEnd < 0 || lineEnd >= offset ) {
-                    return false;
-                }
-                i = lineEnd + 1;
-            } else if ( c == '/' && next == '*' ) {
-                int close = text.indexOf( "*/", i + 2 );
-                if ( close < 0 || close + 2 > offset ) {
-                    return false;
-                }
-                i = close + 2;
-            } else if ( c == '"' || c == '\'' ) {
-                int j = i + 1;
-                while ( j < text.length() && text.charAt( j ) != c && text.charAt( j ) != '\n' ) {
-                    j += text.charAt( j ) == '\\' ? 2 : 1;
-                }
-                if ( j >= offset ) {
-                    return false;
-                }
-                i = j + 1;
-            } else {
+        // read the caret's line as if it ended at the caret: the last token then tells whether
+        // the caret is in specification code, or in a comment or string that runs to it
+        Token last = null;
+        int endState = TokenTypes.NULL;
+        for ( Token t = tokenMaker.getTokenList( new Segment( chars, lineStart, offset - lineStart ), state, lineStart );
+                t != null; t = t.getNextToken() ) {
+            if ( t.isPaintable() ) {
+                last = t;
+            }
+            endState = t.getType();
+        }
+        if ( endState != SpecTokenMaker.INTERNAL_IN_SPEC ) {
+            return false;
+        }
+        if ( last == null ) {
+            return true;
+        }
+        switch ( last.getType() ) {
+        case TokenTypes.COMMENT_EOL:
+            return false;
+        case TokenTypes.LITERAL_STRING_DOUBLE_QUOTE:
+        case TokenTypes.LITERAL_CHAR:
+            return isClosed( last.getLexeme() );
+        default:
+            return true;
+        }
+    }
+
+    /** Whether a string or character literal has its closing quote, as the token maker reads it. */
+    private static boolean isClosed( String literal ) {
+        char quote = literal.charAt( 0 );
+        int i = 1;
+        while ( i < literal.length() ) {
+            char c = literal.charAt( i++ );
+            if ( c == '\\' ) {
                 i++;
+            } else if ( c == quote ) {
+                return i == literal.length();
             }
         }
-        return true;
+        return false;
     }
 
     /**
@@ -161,8 +175,46 @@ public final class SpecCompletions {
      * @return empty if the caret is not in specification text
      */
     public static List<Item> at( String text, int caret, CodeEditor.Content content, SpecContext context ) {
+        Request request = request( text, caret, content );
+        return request == null ? List.of() : matching( candidates( request, context ), request );
+    }
+
+    /**
+     * Where completion is asked for: the name being typed, and the names and dots before it.
+     * What can be written there depends on the rest of the text, not on what has been typed.
+     */
+    static final class Request {
+
+        private final String text;
+        private final int caret;
+        private final CodeEditor.Content content;
+        private final int pathStart;
+        private final String path;
+        private final String typed;
+
+        private Request( String text, int caret, CodeEditor.Content content, int pathStart, String path, String typed ) {
+            this.text = text;
+            this.caret = caret;
+            this.content = content;
+            this.pathStart = pathStart;
+            this.path = path;
+            this.typed = typed;
+        }
+
+        /** Whether the candidates are the same as for the other request. */
+        boolean hasSameCandidates( Request other ) {
+            int suffix = text.length() - caret;
+            return other != null && content == other.content && path.equals( other.path )
+                    && pathStart == other.pathStart && text.regionMatches( 0, other.text, 0, pathStart )
+                    && suffix == other.text.length() - other.caret
+                    && text.regionMatches( caret, other.text, other.caret, suffix );
+        }
+    }
+
+    /** @return null if the caret is not in specification text */
+    static Request request( String text, int caret, CodeEditor.Content content ) {
         if ( !isInSpecification( text, caret, content ) ) {
-            return List.of();
+            return null;
         }
         int wordStart = caret;
         while ( wordStart > 0 && Character.isJavaIdentifierPart( text.charAt( wordStart - 1 ) ) ) {
@@ -181,35 +233,53 @@ public final class SpecCompletions {
             pathStart = segmentStart;
         }
         String path = pathStart < wordStart ? text.substring( pathStart, wordStart - 1 ) : "";
+        return new Request( text, caret, content, pathStart, path, typed );
+    }
 
+    /**
+     * Everything that can be written at the place of the request, whatever has been typed of
+     * it. May parse the text and load component specifications: slow for a large specification.
+     */
+    static List<Item> candidates( Request request, SpecContext context ) {
+        String text = request.text;
         SpecificationLoader loader = context != null ? context.newLoader() : null;
         // the word being typed is not a declaration: leave it out of the parse
-        String parsed = text.substring( 0, pathStart ) + " ".repeat( caret - pathStart ) + text.substring( caret );
-        Map<String, String> variables = variablesInScope( parsed, content, context, loader );
+        String parsed = text.substring( 0, request.pathStart ) + " ".repeat( request.caret - request.pathStart )
+                + text.substring( request.caret );
+        Map<String, String> variables = variablesInScope( parsed, request.content, context, loader );
 
         List<Item> items = new ArrayList<>();
-        if ( !path.isEmpty() ) {
-            AnnotatedClass type = resolve( path.split( "\\." ), variables, loader );
+        if ( !request.path.isEmpty() ) {
+            AnnotatedClass type = resolve( request.path.split( "\\." ), variables, loader );
             if ( type != null ) {
                 for ( ClassField field : type.getFields() ) {
                     if ( isVariable( field ) ) {
-                        add( items, typed, new Item( field.getName(), Kind.VARIABLE, typeOf( field ) ) );
+                        add( items, "", new Item( field.getName(), Kind.VARIABLE, typeOf( field ) ) );
                     }
                 }
             }
             return items;
         }
-        variables.forEach( ( name, type ) -> add( items, typed, new Item( name, Kind.VARIABLE, type ) ) );
+        variables.forEach( ( name, type ) -> add( items, "", new Item( name, Kind.VARIABLE, type ) ) );
         if ( context != null ) {
             for ( String type : context.getTypeNames() ) {
-                add( items, typed, new Item( type, Kind.TYPE, "class" ) );
+                add( items, "", new Item( type, Kind.TYPE, "class" ) );
             }
         }
         for ( String type : SpecTokenMaker.PRIMITIVE_TYPES.stream().sorted().toArray( String[]::new ) ) {
-            add( items, typed, new Item( type, Kind.TYPE, "primitive type" ) );
+            add( items, "", new Item( type, Kind.TYPE, "primitive type" ) );
         }
         for ( String keyword : KEYWORDS ) {
-            add( items, typed, new Item( keyword, Kind.KEYWORD, "keyword" ) );
+            add( items, "", new Item( keyword, Kind.KEYWORD, "keyword" ) );
+        }
+        return items;
+    }
+
+    /** The candidates that start with what has been typed, ignoring case. */
+    static List<Item> matching( List<Item> candidates, Request request ) {
+        List<Item> items = new ArrayList<>();
+        for ( Item item : candidates ) {
+            add( items, request.typed, item );
         }
         return items;
     }
