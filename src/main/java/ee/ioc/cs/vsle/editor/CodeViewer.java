@@ -22,33 +22,31 @@ package ee.ioc.cs.vsle.editor;
 
 import java.awt.*;
 import java.awt.event.*;
-import java.beans.*;
 import java.io.*;
 
 import javax.swing.*;
 import javax.swing.text.*;
 
+import ee.ioc.cs.vsle.editor.code.CodeEditor;
 import ee.ioc.cs.vsle.util.*;
 
 /**
  * Source code viewer and editor for package component metaclasses.
  */
-public class CodeViewer extends JFrame implements ActionListener,
-        PropertyChangeListener {
+public class CodeViewer extends JFrame implements ActionListener {
 
     public enum MODE {
         FILE, SPEC
     }
-    
+
     // OS X specific properties
     private static final String DOC_FILE = "Window.documentFile";
     private static final String MODIFIED = "Window.documentModified";
 
-    private JTextComponent		textArea;
+    private CodeEditor          editor;
     private JPanel				specText;
     private File				openFile;
-    private UndoRedoDocumentPanel undoRedo;
-    
+
     private FontChangeEvent.Listener fontListener = new FontChangeEvent.Listener() {
         @Override
         public void fontChanged( FontChangeEvent e ) {
@@ -57,7 +55,7 @@ public class CodeViewer extends JFrame implements ActionListener,
             }
         }
     };
-    
+
     private MODE mode = MODE.FILE;
     private ISpecExtendable extendable;
     /**
@@ -65,7 +63,7 @@ public class CodeViewer extends JFrame implements ActionListener,
      * @return the main text component
      */
     JTextComponent getTextArea() {
-        return textArea;
+        return editor.getTextArea();
     }
 
     public CodeViewer(File file) {
@@ -87,8 +85,7 @@ public class CodeViewer extends JFrame implements ActionListener,
 	    this.extendable = extendable;
 	    mode = MODE.SPEC;
 	    initLayout();
-	    getTextArea().setText( extendable.getSpecText() );
-	    markSaved();
+	    editor.load( extendable.getSpecText() );
 	    open();
     }
 
@@ -98,46 +95,34 @@ public class CodeViewer extends JFrame implements ActionListener,
         pack();
         setVisible(true);        
     }
-	
+
 	private void initLayout() {
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		setLocationByPlatform(true);
 
-		if( RuntimeProperties.isSyntaxHighlightingOn() ) {
-			textArea = SyntaxDocument.createEditor();
-        } else {
-        	JTextArea ta = new JTextArea();
-        	ta.setLineWrap( true );
-        	ta.setWrapStyleWord( true );
-        	textArea = ta;
-        }
-		
-		textArea.addKeyListener(new ProgramTextEditor.CommentKeyListener());
-		textArea.setFont(RuntimeProperties.getFont(RuntimeProperties.Fonts.CODE));
-		textArea.addMouseListener( new JavaClassOpener() );
-		
+		editor = new CodeEditor( mode == MODE.SPEC ? CodeEditor.Content.SPEC_STATEMENTS : CodeEditor.Content.JAVA );
+		editor.addPropertyChangeListener( CodeEditor.PROPERTY_MODIFIED,
+		        evt -> modifiedChanged( Boolean.TRUE.equals( evt.getNewValue() ) ) );
+		getTextArea().addMouseListener( new JavaClassOpener() );
+
 		FontChangeEvent.addFontChangeListener( fontListener );
-		
-		JScrollPane areaScrollPane = new JScrollPane(textArea);
-		areaScrollPane.setRowHeaderView(new LineNumberView(textArea));
-		areaScrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
 
 		specText = new JPanel(new BorderLayout());
-		specText.add(areaScrollPane, BorderLayout.CENTER);
+		specText.add(editor.getComponent(), BorderLayout.CENTER);
 
 		getContentPane().add(specText);
-		
+
 		JMenuBar menuBar = new JMenuBar();
-		
+
 		JMenu fileMenu = new JMenu("File");
 		fileMenu.setMnemonic(KeyEvent.VK_F);
-		
+
 		JMenuItem new_ = new JMenuItem( "New" );
 		new_.setActionCommand( "New" );
 		new_.addActionListener(this);
 		new_.setEnabled( mode == MODE.FILE );
 		fileMenu.add(new_);
-		
+
 		JMenuItem open = new JMenuItem( "Open..." );
 		open.setActionCommand( "Open" );
 		open.addActionListener(this);
@@ -145,9 +130,9 @@ public class CodeViewer extends JFrame implements ActionListener,
 		        InputEvent.CTRL_DOWN_MASK));
 		open.setEnabled( mode == MODE.FILE );
 		fileMenu.add(open);
-		
+
 		fileMenu.add( new JSeparator() );
-		
+
 		JMenuItem save = new JMenuItem( "Save" );
 		save.setActionCommand( "Save" );
 		save.addActionListener(this);
@@ -155,15 +140,15 @@ public class CodeViewer extends JFrame implements ActionListener,
 		save.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S,
 		        InputEvent.CTRL_DOWN_MASK));
 		fileMenu.add(save);
-		
+
 		JMenuItem saveAs = new JMenuItem( "Save As..." );
 		saveAs.setActionCommand( "SaveAs" );
 		saveAs.addActionListener(this);
 		saveAs.setEnabled( mode == MODE.FILE );
 		fileMenu.add(saveAs);
-		
+
 		fileMenu.add( new JSeparator() );
-		
+
 		JMenuItem close = new JMenuItem( "Close" );
 		close.setActionCommand( "Close" );
 		close.addActionListener(this);
@@ -171,34 +156,27 @@ public class CodeViewer extends JFrame implements ActionListener,
 		        InputEvent.CTRL_DOWN_MASK));
 
 		fileMenu.add(close);
-		
+
 		menuBar.add(fileMenu);
 
 		JMenu editMenu = new JMenu("Edit");
 		editMenu.setMnemonic(KeyEvent.VK_E);
 
-		JMenuItem find = new JMenuItem("Find...");
-		find.addActionListener(this);
+		editMenu.add(editor.getUndoAction());
+		editMenu.add(editor.getRedoAction());
+		editMenu.add( new JSeparator() );
+		JMenuItem find = editMenu.add(editor.getFindAction());
 		find.setMnemonic(KeyEvent.VK_F);
-		find.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F,
-		        InputEvent.CTRL_DOWN_MASK));
-		editMenu.add(find);
-
-		undoRedo = new UndoRedoDocumentPanel(textArea.getDocument(),
-		        this);
-
-		undoRedo.addPropertyChangeListener(this);
-		editMenu.add(undoRedo.getUndoAction());
-		editMenu.add(undoRedo.getRedoAction());
+		editMenu.add(editor.getReplaceAction());
+		editMenu.add(editor.getGoToLineAction());
 
 		menuBar.add(editMenu);
 
 		setJMenuBar( menuBar );
 	}
-	
+
 	private void openFile( File file ) {
-	    if (openFile != null && undoRedo != null 
-	            && !undoRedo.isSaved() && !confirmClose()) {
+	    if (openFile != null && editor.isModified() && !confirmClose()) {
 	        return;
 	    }
 
@@ -206,42 +184,27 @@ public class CodeViewer extends JFrame implements ActionListener,
 	    getRootPane().putClientProperty(DOC_FILE, file);
 
 		setTitle(file.getAbsolutePath());
-		
+
 		final String fileText = FileFuncs.getFileContents(file);
-		
+
 		SwingUtilities.invokeLater( new Runnable() {
 			public void run() {
-			    JTextComponent ta = getTextArea();
-			    ta.setText(fileText);
-			    ta.setCaretPosition( 0 );
-			    ta.requestFocusInWindow();
-
-			    // Assume the document is saved initially
-			    // and the already existing edit history does not
-			    // make sense for the new content, hence it is
-			    // discarded.
-			    markSaved();
-			    discardAllEdits();
+			    // The new content starts out saved, and the edit history
+			    // of the previous content does not apply to it
+			    editor.load( fileText );
+			    getTextArea().requestFocusInWindow();
 			}
 		} );
 	}
 
-	void markSaved() {
-	    undoRedo.markSaved();
-	}
-
-	void discardAllEdits() {
-	    undoRedo.discardAllEdits();
-	}
-
 	private boolean saveFile( boolean saveAs ) {
-	    
+
 	    if(mode == MODE.SPEC) {
-            extendable.setSpecText( textArea.getText() );
-            markSaved();
+            extendable.setSpecText( getTextArea().getText() );
+            editor.markSaved();
             return true;
         }
-	    
+
 	    File openFileNew = openFile;
 
 		if( saveAs ) {
@@ -256,10 +219,10 @@ public class CodeViewer extends JFrame implements ActionListener,
 			}
 		}
 
-		if (FileFuncs.writeFile(openFileNew, textArea.getText())) {
+		if (FileFuncs.writeFile(openFileNew, getTextArea().getText())) {
 		    openFile = openFileNew;
 		    setTitle(openFile.getAbsolutePath());
-		    markSaved();
+		    editor.markSaved();
 		    return true;
 		}
 
@@ -274,9 +237,9 @@ public class CodeViewer extends JFrame implements ActionListener,
 	}
 
 	public void actionPerformed(ActionEvent e) {
-		
+
 		if ( e.getActionCommand().equals( "New" ) ) {
-			textArea.setText("");
+			getTextArea().setText("");
 			setTitle( "" );
 			JFileChooser fc = new JFileChooser( ( openFile != null ) ? openFile.getParent() : null );
 			openFile = null;
@@ -287,64 +250,56 @@ public class CodeViewer extends JFrame implements ActionListener,
 				setTitle( openFile.getAbsolutePath() );
 			}			
 		} else if ( e.getActionCommand().equals( "Open" ) ) {
-			
+
 			JFileChooser fc = new JFileChooser( ( openFile != null ) ? openFile.getParent() : null );
 			fc.setFileFilter( new CustomFileFilter( CustomFileFilter.EXT.JAVA ) );
 			fc.setDialogType(JFileChooser.OPEN_DIALOG);
-			
+
 			if ( fc.showOpenDialog( null ) == JFileChooser.APPROVE_OPTION ) {
 
                 File file = fc.getSelectedFile();
                 openFile( file );
 			}
-			
+
 		} else if ( e.getActionCommand().equals( "Save" ) ) {
-			
+
 			saveFile( false );
-			
+
 		} else if ( e.getActionCommand().equals( "SaveAs" ) ) {
-			
+
 			saveFile( true );
-			
+
 		} else if ( e.getActionCommand().equals( "Close" ) ) {
 		    if (confirmClose()) {
 			dispose();
 		    }
-		} else if ("Find...".equals(e.getActionCommand())) {
-		    TextSearchDialog.showDialog(this, textArea);
 		}
 	}
 
 	@Override
 	public void dispose() {
-		if (textArea != null) {
+		if (fontListener != null) {
 		    FontChangeEvent.removeFontChangeListener( fontListener );
 		    fontListener = null;
-			textArea = null;
+		    editor.dispose();
 		}
 		super.dispose();
 	}
 
-    @Override
-    public void propertyChange(PropertyChangeEvent evt) {
-        if (UndoRedoDocumentPanel.PROPERTY_SAVED.equals(evt.getPropertyName())) {
-            String title;
-            if (mode == MODE.FILE && openFile != null) {
-                title = openFile.getAbsolutePath();
-            } else if(mode == MODE.SPEC) {
-                title = extendable.getTitle();
-            }
-            else return;
-            // Put an asterisk in front of the title for unsaved files
-
-            if (Boolean.TRUE.equals(evt.getNewValue())) {
-                setTitle(title);
-                getRootPane().putClientProperty(MODIFIED, Boolean.FALSE);
-            } else {
-                setTitle("*" + title);
-                getRootPane().putClientProperty(MODIFIED, Boolean.TRUE);
-            }
+    /**
+     * Puts an asterisk in front of the title while there are unsaved changes.
+     */
+    private void modifiedChanged(boolean modified) {
+        String title;
+        if (mode == MODE.FILE && openFile != null) {
+            title = openFile.getAbsolutePath();
+        } else if(mode == MODE.SPEC) {
+            title = extendable.getTitle();
         }
+        else return;
+
+        setTitle(modified ? "*" + title : title);
+        getRootPane().putClientProperty(MODIFIED, modified);
     }
 
     /**
@@ -356,7 +311,7 @@ public class CodeViewer extends JFrame implements ActionListener,
     boolean confirmClose() {
         boolean rv = true; // close silently if there are no changes
 
-        if (undoRedo != null && !undoRedo.isSaved()) {
+        if (editor.isModified()) {
             int answer = JOptionPane.showConfirmDialog(this,
                     "The file " 
                     + (openFile == null ? "" : "'" + openFile.getName() + "' ")
@@ -379,26 +334,14 @@ public class CodeViewer extends JFrame implements ActionListener,
         return rv;
     }
 
-    @Override
-    protected void processWindowEvent(WindowEvent e) {
-        // ask confirmation when window is closed with unsaved content
-        if (WindowEvent.WINDOW_CLOSING != e.getID() || confirmClose()) {
-            super.processWindowEvent(e);
-        }
-    }
-    
     private class JavaClassOpener extends MouseAdapter {
-
         @Override
         public void mouseClicked( MouseEvent e ) {
-            
             if(SwingUtilities.isRightMouseButton( e )
                     && e.getClickCount() == 1
                     && ( e.getModifiers() & KeyEvent.CTRL_MASK ) > 0 ) {
-                
-                String text = textArea.getSelectedText();
+                String text = getTextArea().getSelectedText();
                 if( StringUtil.isJavaIdentifier( text ) && openFile != null ) {
-                    
                     File newFile = new File( openFile.getParent(), text + ".java" );
                     if(newFile.exists()) {
                         if(( e.getModifiers() & KeyEvent.SHIFT_MASK ) > 0)
@@ -408,6 +351,14 @@ public class CodeViewer extends JFrame implements ActionListener,
                     }
                 }
             }
+        }
+    }
+
+    @Override
+    protected void processWindowEvent(WindowEvent e) {
+        // ask confirmation when window is closed with unsaved content
+        if (WindowEvent.WINDOW_CLOSING != e.getID() || confirmClose()) {
+            super.processWindowEvent(e);
         }
     }
 }

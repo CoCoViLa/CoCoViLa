@@ -27,6 +27,7 @@ import java.util.*;
 import javax.swing.*;
 import javax.swing.text.*;
 
+import ee.ioc.cs.vsle.editor.code.CodeEditor;
 import ee.ioc.cs.vsle.event.*;
 
 /**
@@ -39,7 +40,7 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
     private JButton computeGoal, runProg, computeAll, propagate, invoke, invokeNew, refreshSpec;
     private JTextArea jta_runResult;
-    private JTextComponent jta_spec, jta_generatedCode;
+    private CodeEditor specEditor, programEditor;
 
     private StatusBar statusBar;
     private JPanel progText, specText, runResult;
@@ -47,8 +48,6 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
     private JTabbedPane tabbedPane;
     private JCheckBox propagateOnRunNew;
     private long m_progRunnerID;
-    private UndoRedoDocumentPanel codeUndoRedoSupport;
-    private UndoRedoDocumentPanel specUndoRedoSupport;
 
     // the title should be unique for each spec window because it is used as an
     // ID for managing frames
@@ -60,12 +59,12 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         public void fontChanged( FontChangeEvent e ) {
             if( e.getElement() == RuntimeProperties.Fonts.CODE ) {
                 jta_runResult.setFont( e.getFont() );
-                jta_spec.setFont( e.getFont() );
-                jta_generatedCode.setFont( e.getFont() );
+                specEditor.getTextArea().setFont( e.getFont() );
+                programEditor.getTextArea().setFont( e.getFont() );
             }
         }
     };
-    
+
     private static HashMap<String, JFrame> s_frames = new HashMap<String, JFrame>();
 
     public ProgramTextEditor( long prunnerID, String title ) {
@@ -105,25 +104,11 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
         tabbedPane = new JTabbedPane();
 
-        if ( RuntimeProperties.isSyntaxHighlightingOn() ) {
-            jta_spec = SyntaxDocument.createEditor();
-        } else {
-            JTextArea ta = new JTextArea();
-            ta.setLineWrap( true );
-            ta.setWrapStyleWord( true );
-            jta_spec = ta;
-        }
-
-        jta_spec.addKeyListener( new CommentKeyListener() );
-        Font font = RuntimeProperties.getFont( RuntimeProperties.Fonts.CODE );
-        jta_spec.setFont( font );
-        JScrollPane areaScrollPane = new JScrollPane( jta_spec );
-        areaScrollPane.setRowHeaderView( new LineNumberView( jta_spec ) );
-        areaScrollPane.setVerticalScrollBarPolicy( JScrollPane.VERTICAL_SCROLLBAR_ALWAYS );
+        specEditor = new CodeEditor( CodeEditor.Content.JAVA );
 
         specText = new JPanel();
         specText.setLayout( new BorderLayout() );
-        specText.add( areaScrollPane, BorderLayout.CENTER );
+        specText.add( specEditor.getComponent(), BorderLayout.CENTER );
         JToolBar progToolBar = new JToolBar();
         progToolBar.setLayout( new FlowLayout( FlowLayout.LEFT ) );
         computeGoal = new JButton( "Compute goal" );
@@ -132,9 +117,8 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         computeAll = new JButton( "Compute all" );
         computeAll.addActionListener( this );
 
-        specUndoRedoSupport = new UndoRedoDocumentPanel(jta_spec.getDocument());
         progToolBar.add( computeAll );
-        progToolBar.add(specUndoRedoSupport.getUndoRedoPanel());
+        progToolBar.add( specEditor.createUndoRedoButtons() );
         refreshSpec = new JButton( "Update from Scheme" );
         refreshSpec.addActionListener( this );
         progToolBar.add( refreshSpec );
@@ -142,17 +126,7 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         specText.add( progToolBar, BorderLayout.NORTH );
         tabbedPane.addTab( "Specification", specText );
 
-        if ( RuntimeProperties.isSyntaxHighlightingOn() ) {
-            jta_generatedCode = SyntaxDocument.createEditor();
-        } else {
-            JTextArea ta = new JTextArea();
-            ta.setLineWrap( true );
-            ta.setWrapStyleWord( true );
-            jta_generatedCode = ta;
-        }
-
-        jta_generatedCode.addKeyListener( new CommentKeyListener() );
-        jta_generatedCode.setFont( font );
+        programEditor = new CodeEditor( CodeEditor.Content.JAVA );
         JToolBar toolBar = new JToolBar();
         toolBar.setLayout( new FlowLayout( FlowLayout.LEFT ) );
         runProg = new JButton( "Compile & Run" );
@@ -161,23 +135,17 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         propagateOnRunNew = new JCheckBox( "Propagate", RuntimeProperties.isPropagateValues() );
         propagateOnRunNew.setOpaque( false );
         toolBar.add( propagateOnRunNew );
-        codeUndoRedoSupport = new UndoRedoDocumentPanel(jta_generatedCode.getDocument());
-        toolBar.add(codeUndoRedoSupport.getUndoRedoPanel());
-        JScrollPane programAreaScrollPane = new JScrollPane( jta_generatedCode );
-        programAreaScrollPane.setRowHeaderView( new LineNumberView( jta_generatedCode ) );
-        programAreaScrollPane.setVerticalScrollBarPolicy( JScrollPane.VERTICAL_SCROLLBAR_ALWAYS );
-
-        programAreaScrollPane.setHorizontalScrollBarPolicy( JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED );
+        toolBar.add( programEditor.createUndoRedoButtons() );
 
         progText = new JPanel();
         progText.setLayout( new BorderLayout() );
-        progText.add( programAreaScrollPane, BorderLayout.CENTER );
+        progText.add( programEditor.getComponent(), BorderLayout.CENTER );
         progText.add( toolBar, BorderLayout.NORTH );
 
         tabbedPane.addTab( "Program", progText );
 
         jta_runResult = new JTextArea();
-        jta_runResult.setFont( font );
+        jta_runResult.setFont( RuntimeProperties.getFont( RuntimeProperties.Fonts.CODE ) );
         JToolBar resultToolBar = new JToolBar();
         propagate = new JButton( "Propagate values" );
         propagate.addActionListener( this );
@@ -212,7 +180,21 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
         contentPane.add( statusBar, BorderLayout.SOUTH );
 
-        TextSearchDialog.attachTo(this, this);
+        // A focused code editor handles Ctrl+F itself; this covers the run results and the toolbars
+        JRootPane rootPane = getRootPane();
+        rootPane.getInputMap( JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT ).put(
+                KeyStroke.getKeyStroke( KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK ), "find" );
+        rootPane.getActionMap().put( "find", new AbstractAction() {
+            @Override
+            public void actionPerformed( ActionEvent e ) {
+                CodeEditor editor = getSelectedEditor();
+                if ( editor != null ) {
+                    editor.showFindDialog();
+                } else {
+                    TextSearchDialog.showDialog( ProgramTextEditor.this );
+                }
+            }
+        } );
 
         FontChangeEvent.addFontChangeListener( fontListener );
         
@@ -225,6 +207,9 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         super.dispose();
 
         s_frames.remove( m_title );
+
+        specEditor.dispose();
+        programEditor.dispose();
 
         if ( m_lst != null ) {
             ProgramRunnerFeedbackEvent.unregisterListener( m_lst );
@@ -259,7 +244,7 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
             evt = new ProgramRunnerEvent( this, m_progRunnerID, op );
 
-            evt.setSpecText( jta_spec.getText() );
+            evt.setSpecText( specEditor.getTextArea().getText() );
 
             evt.setRequestFeedback( true );
         } else if ( ( e.getSource() == runProg ) || ( e.getSource() == invokeNew ) ) {
@@ -272,7 +257,7 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
             evt = new ProgramRunnerEvent( this, m_progRunnerID, op );
 
-            evt.setProgramText( jta_generatedCode.getText() );
+            evt.setProgramText( programEditor.getTextArea().getText() );
 
             evt.setRequestFeedback( true );
         } else if ( e.getSource() == propagate ) {
@@ -314,14 +299,14 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
                     public void run() {
                         if ( type == ProgramRunnerFeedbackEvent.TEXT_SPECIFICATION ) {
 
-                            jta_spec.setText( event.getText() );
-                            jta_spec.setCaretPosition( 0 );
+                            specEditor.getTextArea().setText( event.getText() );
+                            specEditor.getTextArea().setCaretPosition( 0 );
                             tabbedPane.setSelectedComponent( specText );
 
                         } else if ( type == ProgramRunnerFeedbackEvent.TEXT_PROGRAM ) {
 
-                            jta_generatedCode.setText( event.getText() );
-                            jta_generatedCode.setCaretPosition( 0 );
+                            programEditor.getTextArea().setText( event.getText() );
+                            programEditor.getTextArea().setCaretPosition( 0 );
                             tabbedPane.setSelectedComponent( progText );
 
                         } else if ( type == ProgramRunnerFeedbackEvent.TEXT_RESULT ) {
@@ -407,93 +392,6 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         }
     }
 
-    static class CommentKeyListener implements KeyListener {
-
-        @Override
-        public void keyTyped( KeyEvent e ) {
-        }
-
-        @Override
-        public void keyPressed( KeyEvent e ) {
-        }
-
-        @Override
-        public void keyReleased( KeyEvent e ) {
-            if ( e.getKeyChar() == '/' && ( ( e.getModifiers() & KeyEvent.CTRL_MASK ) > 0 ) && ( e.getSource() instanceof JTextArea ) ) {
-
-                JTextArea area = (JTextArea) e.getSource();
-
-                try {
-                    int line = area.getLineOfOffset( area.getCaretPosition() );
-                    int start = area.getLineStartOffset( line );
-                    int end = area.getLineEndOffset( line );
-                    int length = end - start;
-                    String text = area.getText( start, length );
-
-                    if ( text.trim().startsWith( "//" ) ) {
-                        int ind = text.indexOf( "//" );
-                        area.replaceRange( "", start + ind, start + ind + 2 );
-                    } else {
-                        area.insert( "//", start );
-                    }
-
-                    area.setCaretPosition( area.getLineEndOffset( area.getLineOfOffset( area.getCaretPosition() ) ) );
-
-                } catch ( BadLocationException ex ) {
-                }
-            } else if ( e.getKeyChar() == '/' && ( ( e.getModifiers() & KeyEvent.CTRL_MASK ) > 0 )
-                    && ( e.getSource() instanceof JTextComponent ) ) {
-
-                try {
-                    JTextComponent comp = (JTextComponent) e.getSource();
-                    Document doc = comp.getDocument();
-
-                    Element map = doc.getDefaultRootElement();
-
-                    int line = map.getElementIndex( comp.getCaretPosition() );
-
-                    int lineCount = map.getElementCount();
-
-                    Element lineElem = map.getElement( line );
-                    int start = lineElem.getStartOffset();
-
-                    int endOffset = lineElem.getEndOffset();
-                    int end = ( ( line == lineCount - 1 ) ? ( endOffset - 1 ) : endOffset );
-                    int length = end - start;
-
-                    String text = doc.getText( start, length );
-
-                    if ( text.trim().startsWith( "//" ) ) {
-                        int ind = text.indexOf( "//" );
-
-                        int ss = start + ind;
-                        int ee = start + ind + 2;
-
-                        if ( doc instanceof AbstractDocument ) {
-                            ( (AbstractDocument) doc ).replace( ss, ee - ss, "", null );
-                        } else {
-                            doc.remove( ss, ee - ss );
-                            doc.insertString( ss, "", null );
-                        }
-
-                    } else {
-                        doc.insertString( start, "//", null );
-                    }
-
-                    int l = map.getElementIndex( comp.getCaretPosition() );
-                    Element le = map.getElement( l );
-                    int eo = le.getEndOffset();
-
-                    comp.setCaretPosition( ( ( l == lineCount - 1 ) ? ( eo - 1 ) : eo ) );
-
-                } catch ( BadLocationException e1 ) {
-                    e1.printStackTrace();
-                }
-            }
-        }
-
-    }
-
     /**
      * Returns the text component in the selected tab.
      */
@@ -501,11 +399,25 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
     public JTextComponent getTextComponent() {
         switch (tabbedPane.getSelectedIndex()) {
         case 0:
-            return jta_spec;
+            return specEditor.getTextArea();
         case 1:
-            return jta_generatedCode;
+            return programEditor.getTextArea();
         case 2:
             return jta_runResult;
+        default:
+            return null;
+        }
+    }
+
+    /**
+     * Returns the code editor in the selected tab, or null if the tab has none.
+     */
+    private CodeEditor getSelectedEditor() {
+        switch (tabbedPane.getSelectedIndex()) {
+        case 0:
+            return specEditor;
+        case 1:
+            return programEditor;
         default:
             return null;
         }
