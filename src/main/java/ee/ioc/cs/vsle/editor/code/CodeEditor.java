@@ -82,7 +82,7 @@ import ee.ioc.cs.vsle.util.FileFuncs;
  * The editor for package class sources and specifications: an {@link RSyntaxTextArea} with
  * specification-aware highlighting, line numbers, folding, find/replace and, when it knows
  * the package ({@link SpecContext}), error checking while typing, completion of types and
- * variables, and Ctrl+click on a class name to open its source.
+ * variables, and Ctrl+click (Cmd+click on macOS) on a class name to open its source.
  */
 public class CodeEditor {
 
@@ -261,9 +261,9 @@ public class CodeEditor {
     }
 
     /**
-     * Opens class names with Ctrl+click: underlines a class of the package under the mouse
-     * while Ctrl is held and gives its source file to {@code opener}, along with whether
-     * Shift was held too. Does nothing while the editor has no package.
+     * Opens class names with Ctrl+click, Cmd+click on macOS: underlines a class of the package
+     * under the mouse while the key is held and gives its source file to {@code opener}, along
+     * with whether Shift was held too. Does nothing while the editor has no package.
      */
     public void setClassOpener( BiConsumer<File, Boolean> opener ) {
         links = SpecLinkGenerator.install( textArea, context, opener );

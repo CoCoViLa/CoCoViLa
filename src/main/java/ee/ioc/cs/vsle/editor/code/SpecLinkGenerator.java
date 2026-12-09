@@ -20,7 +20,6 @@ package ee.ioc.cs.vsle.editor.code;
  * #L%
  */
 
-import java.awt.event.InputEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -35,7 +34,11 @@ import org.fife.ui.rsyntaxtextarea.LinkGenerator;
 import org.fife.ui.rsyntaxtextarea.LinkGeneratorResult;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 
-/** Makes the names of the package's classes links while Ctrl is held. */
+/**
+ * Makes the names of the package's classes links while the platform's shortcut key is held:
+ * Cmd on macOS, where Ctrl+click is a right click, and Ctrl elsewhere. That is the text
+ * area's default, so it is left as it is.
+ */
 final class SpecLinkGenerator implements LinkGenerator {
 
     private SpecContext context;
@@ -54,7 +57,6 @@ final class SpecLinkGenerator implements LinkGenerator {
     static SpecLinkGenerator install( RSyntaxTextArea textArea, SpecContext context, BiConsumer<File, Boolean> opener ) {
         SpecLinkGenerator generator = new SpecLinkGenerator( context, opener );
         textArea.setLinkGenerator( generator );
-        textArea.setLinkScanningMask( InputEvent.CTRL_DOWN_MASK );
         textArea.setHyperlinksEnabled( true );
         // the text area follows the link when the mouse is clicked, after it has been pressed
         textArea.addMouseListener( new MouseAdapter() {
