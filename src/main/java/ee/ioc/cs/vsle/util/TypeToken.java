@@ -84,7 +84,7 @@ public class TypeToken implements Comparable<TypeToken> {
 	@Override
     public int compareTo(TypeToken o) {
 		
-		return new Integer( priority ).compareTo( new Integer( o.priority ) );
+		return Integer.compare( priority, o.priority );
 	}
 	
 	public static TypeToken getTypeToken( String varType ) {

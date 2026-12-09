@@ -1299,7 +1299,7 @@ public class JavaLexer implements Lexer {
           { Double d;
     try {
         d = Double.valueOf(yytext());
-        if (d.isInfinite() || d.compareTo(new Double(0d)) == 0){
+        if (d.isInfinite() || d.compareTo(Double.valueOf(0d)) == 0){
             lastToken = JavaToken.ERROR_DOUBLE_SIZE;
         } else {
             lastToken = JavaToken.LITERAL_DOUBLE;
@@ -1952,7 +1952,7 @@ public class JavaLexer implements Lexer {
     Float f;
     try {
         f = Float.valueOf(yytext());
-        if (f.isInfinite() || f.compareTo(new Float(0f)) == 0){
+        if (f.isInfinite() || f.compareTo(Float.valueOf(0f)) == 0){
             lastToken = JavaToken.ERROR_FLOAT_SIZE;
         } else {
             lastToken = JavaToken.LITERAL_FLOATING_POINT;

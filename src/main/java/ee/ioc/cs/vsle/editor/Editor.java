@@ -678,15 +678,6 @@ public class Editor extends JFrame implements ChangeListener {
 
         checkWebStart( args );
         
-        /*
-         * Remove security manager, because all permissions
-         * are required. This is especially critical when
-         * running from the Java Web Start. (Otherwise
-         * all classes loaded by our own class loaders
-         * will have default sandbox permissions.)
-         */
-        System.setSecurityManager( null );
-
         checkJavaVersion();
 
         String directory = RuntimeProperties.getWorkingDirectory();
@@ -766,9 +757,9 @@ public class Editor extends JFrame implements ChangeListener {
     private static void checkJavaVersion() {
         logger.info( "Java Version: {}", org.apache.commons.lang3.SystemUtils.JAVA_VERSION );
 
-        if ( !org.apache.commons.lang3.SystemUtils.isJavaVersionAtLeast(JavaVersion.JAVA_1_8) ) {
+        if ( !org.apache.commons.lang3.SystemUtils.isJavaVersionAtLeast(JavaVersion.JAVA_17) ) {
 
-            String message = String.format("CoCoViLa requires at least Java %s to run!", JavaVersion.JAVA_1_8);
+            String message = String.format("CoCoViLa requires at least Java %s to run!", JavaVersion.JAVA_17);
             logger.error( message );
             //for those who start the program w/o the console --
             //try to show this error message in a dialog, not just die silently
