@@ -150,6 +150,28 @@ public class SpecCompletionsTest {
         assertTrue( !names( items ).contains( "Sensor" ), "only words starting with what is typed: " + items );
     }
 
+    /** The number of variables of an alias is written {@code alias.length}. */
+    @Test
+    public void anAliasOffersItsLength() throws IOException {
+        write( "Mixer", "public class Mixer {\n"
+                + "    /*@ specification Mixer {\n"
+                + "        double a, b;\n"
+                + "        alias (double) both = (a, b);\n"
+                + "    } @*/\n"
+                + "}\n" );
+        List<Item> length = List.of( new Item( "length", Kind.VARIABLE, "int" ) );
+        String declared = scheme( "        alias (double) allT = (*.T);\n        allT.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( length, completionsAt( declared, Content.JAVA ), "declared in the text" );
+
+        String component = scheme( "        Mixer m;\n        m.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of( new Item( "a", Kind.VARIABLE, "double" ), new Item( "b", Kind.VARIABLE, "double" ),
+                new Item( "both", Kind.VARIABLE, "alias" ) ), completionsAt( component, Content.JAVA ) );
+        assertEquals( length, completionsAt( component.replace( "m.|", "m.both.le|" ), Content.JAVA ), "of a component" );
+
+        context = context.withVariables( Map.of( "all", "alias" ) );
+        assertEquals( length, completionsAt( "all.|", Content.SPEC_STATEMENTS ), "of the object of an extended specification" );
+    }
+
     @Test
     public void inheritedVariablesAreInScope() {
         String text = scheme( "        co|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
