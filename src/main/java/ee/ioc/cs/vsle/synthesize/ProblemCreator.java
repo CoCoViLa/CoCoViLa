@@ -1050,8 +1050,8 @@ public class ProblemCreator {
   private static void setTargets( Problem problem, Rel goal ) throws
           UnknownVariableException {
       
-      {//Assumptions
-          Collection<Var> flattened = new HashSet<Var>();
+      {//Assumptions: kept in declaration order, which is the order of the arguments of compute()
+          Collection<Var> flattened = new LinkedHashSet<Var>();
           CodeGenerator.unfoldVarsToSet( goal.getInputs(), flattened );
           problem.getCurrentContext().getKnownVars().addAll( flattened );
           problem.getAssumptions().addAll( flattened );

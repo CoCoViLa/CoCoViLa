@@ -146,15 +146,33 @@ public class SynthesisTest {
         }
     }
 
+    /**
+     * compute() takes the goal inputs in the order the goal declares them,
+     * whatever numbers the variables got from the global variable counter.
+     */
     @Test
-    public void goalInputsArePassedAsComputeArguments() throws Throwable {
-        component("Adder", ADDER);
+    public void goalInputsArePassedAsComputeArgumentsInDeclaredOrder() throws Throwable {
+        component("Difference",
+                "class Difference {\n" +
+                "    /*@ specification Difference {\n" +
+                "        double a, b, diff;\n" +
+                "        a, b -> diff {subtract};\n" +
+                "    }@*/\n" +
+                "    double subtract(double a, double b) { return a - b; }\n" +
+                "}\n");
+        String spec = root(
+                "Difference d;\n" +
+                "d.a, d.b -> d.diff;");
 
-        SynthesizedProgram program = synthesize(root(
-                "Adder x;\n" +
-                "x.a, x.b -> x.sum;"), false).run(2.0, 5.0);
-
-        assertEquals(7.0, (Double) program.get("x.sum"), 0);
+        // Start numbering the variables at each position of a 16-slot hash table,
+        // so an order derived from hash codes differs from the declared one at least once.
+        for (int slot = 0; slot < 16; slot++) {
+            while (RelType.nextVarNr() % 16 != slot) {
+                // advance the counter
+            }
+            SynthesizedProgram program = synthesize(spec, false).run(10.0, 3.0);
+            assertEquals("variable numbering starting at slot " + slot, 7.0, (Double) program.get("d.diff"), 0);
+        }
     }
 
     @Test
