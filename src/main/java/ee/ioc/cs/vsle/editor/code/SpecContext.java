@@ -93,9 +93,12 @@ public final class SpecContext {
         return forPackage( pkg ).withVariables( variables );
     }
 
+    /** All the variables of the object's specification, not only those its properties show. */
     private static void addFields( Map<String, String> variables, GObj obj ) {
-        for ( ClassField field : obj.getFields() ) {
-            variables.put( field.getName(), field.getType() );
+        for ( ClassField field : obj.getSpecFields() ) {
+            if ( SpecCompletions.isVariable( field ) ) {
+                variables.put( field.getName(), SpecCompletions.typeOf( field ) );
+            }
         }
     }
 
