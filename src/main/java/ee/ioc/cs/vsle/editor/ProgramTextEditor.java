@@ -28,7 +28,9 @@ import javax.swing.*;
 import javax.swing.text.*;
 
 import ee.ioc.cs.vsle.editor.code.CodeEditor;
+import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.event.*;
+import ee.ioc.cs.vsle.vclass.VPackage;
 
 /**
  * This class contains only GUI and interacts with ProgrammRunner via
@@ -48,6 +50,7 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
     private JTabbedPane tabbedPane;
     private JCheckBox propagateOnRunNew;
     private long m_progRunnerID;
+    private final SpecContext specContext;
 
     // the title should be unique for each spec window because it is used as an
     // ID for managing frames
@@ -67,13 +70,19 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
     private static HashMap<String, JFrame> s_frames = new HashMap<String, JFrame>();
 
-    public ProgramTextEditor( long prunnerID, String title ) {
+    /**
+     * @param pkg the package of the scheme: the specification is checked against it, and
+     *        its types and variables are offered for completion
+     */
+    public ProgramTextEditor( long prunnerID, String title, VPackage pkg ) {
 
         super( title + " - Specification" );
 
         s_frames.put( title, this );
 
         m_title = title;
+
+        specContext = pkg != null ? SpecContext.forPackage( pkg ) : null;
 
         ProgramRunnerFeedbackEvent.registerListener( m_lst );
 
@@ -104,7 +113,14 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
         tabbedPane = new JTabbedPane();
 
-        specEditor = new CodeEditor( CodeEditor.Content.JAVA );
+        specEditor = new CodeEditor( CodeEditor.Content.JAVA, specContext );
+        if ( specContext != null ) {
+            specEditor.setClassOpener( ( file, newWindow ) -> {
+                CodeViewer viewer = new CodeViewer( file, specContext );
+                viewer.setLocationRelativeTo( this );
+                viewer.open();
+            } );
+        }
 
         specText = new JPanel();
         specText.setLayout( new BorderLayout() );
@@ -126,7 +142,8 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
         specText.add( progToolBar, BorderLayout.NORTH );
         tabbedPane.addTab( "Specification", specText );
 
-        programEditor = new CodeEditor( CodeEditor.Content.JAVA );
+        // the generated program has no specification left to check or complete
+        programEditor = new CodeEditor( CodeEditor.Content.JAVA, null );
         JToolBar toolBar = new JToolBar();
         toolBar.setLayout( new FlowLayout( FlowLayout.LEFT ) );
         runProg = new JButton( "Compile & Run" );

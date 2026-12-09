@@ -28,6 +28,7 @@ import javax.swing.*;
 import javax.swing.text.*;
 
 import ee.ioc.cs.vsle.editor.code.CodeEditor;
+import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.util.*;
 
 /**
@@ -46,6 +47,7 @@ public class CodeViewer extends JFrame implements ActionListener {
     private CodeEditor          editor;
     private JPanel				specText;
     private File				openFile;
+    private SpecContext         context;
 
     private FontChangeEvent.Listener fontListener = new FontChangeEvent.Listener() {
         @Override
@@ -66,23 +68,34 @@ public class CodeViewer extends JFrame implements ActionListener {
         return editor.getTextArea();
     }
 
+    /**
+     * Opens a file without its package: the other classes of its directory are taken as the
+     * package.
+     */
     public CodeViewer(File file) {
+        this(file, SpecContext.forDirectory(file.getAbsoluteFile().getParentFile()));
+    }
+
+    /**
+     * @param context the package of the file, for checking its specification and for
+     *        completion; variables of a scheme or an object in it are left out, as the file
+     *        declares its own
+     */
+    public CodeViewer(File file, SpecContext context) {
         super();
+        this.context = context != null ? context.withoutVariables() : null;
         initLayout();
         openFile( file );
     }
-    
-	private CodeViewer(String name, String path, String extension) {
-		this(new File( path + name + extension ));
-	}
 
-	public CodeViewer(String name, String path) {
-		this(name, path, ".java");
-	}
-	
-	public CodeViewer(ISpecExtendable extendable) {
+	/**
+	 * Edits the extended specification of a scheme or an object: specification statements
+	 * that are added to its generated specification.
+	 */
+	public CodeViewer(ISpecExtendable extendable, SpecContext context) {
 	    super(extendable.getTitle());
 	    this.extendable = extendable;
+	    this.context = context;
 	    mode = MODE.SPEC;
 	    initLayout();
 	    editor.load( extendable.getSpecText() );
@@ -100,10 +113,18 @@ public class CodeViewer extends JFrame implements ActionListener {
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		setLocationByPlatform(true);
 
-		editor = new CodeEditor( mode == MODE.SPEC ? CodeEditor.Content.SPEC_STATEMENTS : CodeEditor.Content.JAVA );
+		editor = new CodeEditor( mode == MODE.SPEC ? CodeEditor.Content.SPEC_STATEMENTS : CodeEditor.Content.JAVA,
+		        context );
 		editor.addPropertyChangeListener( CodeEditor.PROPERTY_MODIFIED,
 		        evt -> modifiedChanged( Boolean.TRUE.equals( evt.getNewValue() ) ) );
-		getTextArea().addMouseListener( new JavaClassOpener() );
+		// Ctrl+click opens a class here, Ctrl+Shift+click in a new window
+		editor.setClassOpener( ( file, newWindow ) -> {
+		    if ( newWindow || mode == MODE.SPEC ) {
+		        new CodeViewer( file, context ).open();
+		    } else {
+		        openFile( file );
+		    }
+		} );
 
 		FontChangeEvent.addFontChangeListener( fontListener );
 
@@ -182,6 +203,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 
 	    this.openFile = file;
 	    getRootPane().putClientProperty(DOC_FILE, file);
+	    useContextOf( file );
 
 		setTitle(file.getAbsolutePath());
 
@@ -221,6 +243,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 
 		if (FileFuncs.writeFile(openFileNew, getTextArea().getText())) {
 		    openFile = openFileNew;
+		    useContextOf( openFile );
 		    setTitle(openFile.getAbsolutePath());
 		    editor.markSaved();
 		    return true;
@@ -248,6 +271,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 			if ( fc.showSaveDialog( CodeViewer.this ) == JFileChooser.APPROVE_OPTION ) {
 				this.openFile = fc.getSelectedFile();
 				setTitle( openFile.getAbsolutePath() );
+				useContextOf( openFile );
 			}			
 		} else if ( e.getActionCommand().equals( "Open" ) ) {
 
@@ -285,6 +309,17 @@ public class CodeViewer extends JFrame implements ActionListener {
 		}
 		super.dispose();
 	}
+
+    /**
+     * Keeps the package while the file is the source of one of its classes, and otherwise
+     * takes the classes in the directory of the file as the package.
+     */
+    private void useContextOf( File file ) {
+        if ( context == null || !context.isSourceOf( file ) ) {
+            context = SpecContext.forDirectory( file.getAbsoluteFile().getParentFile() );
+            editor.setContext( context );
+        }
+    }
 
     /**
      * Puts an asterisk in front of the title while there are unsaved changes.
@@ -332,26 +367,6 @@ public class CodeViewer extends JFrame implements ActionListener {
             }
         }
         return rv;
-    }
-
-    private class JavaClassOpener extends MouseAdapter {
-        @Override
-        public void mouseClicked( MouseEvent e ) {
-            if(SwingUtilities.isRightMouseButton( e )
-                    && e.getClickCount() == 1
-                    && ( e.getModifiers() & KeyEvent.CTRL_MASK ) > 0 ) {
-                String text = getTextArea().getSelectedText();
-                if( StringUtil.isJavaIdentifier( text ) && openFile != null ) {
-                    File newFile = new File( openFile.getParent(), text + ".java" );
-                    if(newFile.exists()) {
-                        if(( e.getModifiers() & KeyEvent.SHIFT_MASK ) > 0)
-                            new CodeViewer( newFile ).open();
-                        else
-                            openFile( newFile );
-                    }
-                }
-            }
-        }
     }
 
     @Override

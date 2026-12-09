@@ -1,0 +1,193 @@
+package ee.ioc.cs.vsle.editor.code;
+
+/*-
+ * #%L
+ * CoCoViLa
+ * %%
+ * Copyright (C) 2003 - 2017 Institute of Cybernetics at Tallinn University of Technology
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import javax.swing.JTextArea;
+
+import org.fife.ui.autocomplete.AutoCompletion;
+import org.fife.ui.autocomplete.Completion;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import ee.ioc.cs.vsle.editor.code.CodeEditor.Content;
+import ee.ioc.cs.vsle.editor.code.SpecCompletions.Item;
+import ee.ioc.cs.vsle.editor.code.SpecCompletions.Kind;
+
+/**
+ * Completion offers the variables of a component after its name and a dot, and otherwise
+ * what is in scope: variables, the package's types and keywords.
+ */
+public class SpecCompletionsTest {
+
+    @TempDir
+    File packageDir;
+
+    private SpecContext context;
+
+    @BeforeEach
+    public void writePackage() throws IOException {
+        write( "Adder", "public class Adder {\n"
+                + "    /*@ specification Adder {\n"
+                + "        double x, y, z;\n"
+                + "        x, y -> z {add};\n"
+                + "    } @*/\n"
+                + "    public double add( double x, double y ) { return x + y; }\n"
+                + "}\n" );
+        write( "Sensor", "public class Sensor {\n"
+                + "    /*@ specification Sensor {\n"
+                + "        Adder adder;\n"
+                + "        int reading;\n"
+                + "    } @*/\n"
+                + "}\n" );
+        write( "Base", "public class Base {\n"
+                + "    /*@ specification Base {\n"
+                + "        int count;\n"
+                + "    } @*/\n"
+                + "}\n" );
+        context = SpecContext.forDirectory( packageDir );
+    }
+
+    private void write( String className, String source ) throws IOException {
+        Files.writeString( new File( packageDir, className + ".java" ).toPath(), source, StandardCharsets.UTF_8 );
+    }
+
+    /** Completions at the "|" in the text. */
+    private List<Item> completionsAt( String textWithCaret, Content content ) {
+        int caret = textWithCaret.indexOf( '|' );
+        String text = textWithCaret.substring( 0, caret ) + textWithCaret.substring( caret + 1 );
+        return SpecCompletions.at( text, caret, content, context );
+    }
+
+    private static String scheme( String statements ) {
+        return "public class Calc {\n"
+                + "    /*@ specification Calc super Base {\n"
+                + "        Adder a;\n"
+                + "        Sensor s;\n"
+                + statements
+                + "    } @*/\n"
+                + "    void notSpec() { |}\n"
+                + "}\n";
+    }
+
+    private static List<String> names( List<Item> items ) {
+        return items.stream().map( Item::getName ).collect( Collectors.toList() );
+    }
+
+    @Test
+    public void variablesOfAComponentAfterItsName() {
+        String text = scheme( "        a.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of( new Item( "x", Kind.VARIABLE, "double" ), new Item( "y", Kind.VARIABLE, "double" ),
+                new Item( "z", Kind.VARIABLE, "double" ) ), completionsAt( text, Content.JAVA ) );
+    }
+
+    @Test
+    public void typedPartNarrowsTheVariables() {
+        String text = scheme( "        a.Y|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of( "y" ), names( completionsAt( text, Content.JAVA ) ) );
+    }
+
+    @Test
+    public void pathsAreFollowed() {
+        String text = scheme( "        s.adder.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of( "x", "y", "z" ), names( completionsAt( text, Content.JAVA ) ) );
+    }
+
+    @Test
+    public void unknownNamesHaveNoVariables() {
+        String text = scheme( "        nothing.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of(), completionsAt( text, Content.JAVA ) );
+        text = scheme( "        s.reading.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of(), completionsAt( text, Content.JAVA ), "a primitive has no variables" );
+    }
+
+    @Test
+    public void wordStartOffersVariablesTypesAndKeywords() {
+        String text = scheme( "        a|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        List<Item> items = completionsAt( text, Content.JAVA );
+        assertTrue( items.contains( new Item( "a", Kind.VARIABLE, "Adder" ) ), items.toString() );
+        assertTrue( items.contains( new Item( "Adder", Kind.TYPE, "class" ) ), items.toString() );
+        assertTrue( items.contains( new Item( "alias", Kind.KEYWORD, "keyword" ) ), items.toString() );
+        assertTrue( !names( items ).contains( "Sensor" ), "only words starting with what is typed: " + items );
+    }
+
+    @Test
+    public void inheritedVariablesAreInScope() {
+        String text = scheme( "        co|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of( new Item( "count", Kind.VARIABLE, "int" ), new Item( "const", Kind.KEYWORD, "keyword" ) ),
+                completionsAt( text, Content.JAVA ) );
+    }
+
+    @Test
+    public void nothingOutsideTheSpecification() {
+        assertEquals( List.of(), completionsAt( scheme( "" ), Content.JAVA ), "in the Java after it" );
+        String inComment = scheme( "        // a.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of(), completionsAt( inComment, Content.JAVA ) );
+        String inString = scheme( "        n = \"a.|\";\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of(), completionsAt( inString, Content.JAVA ) );
+    }
+
+    @Test
+    public void statementsUseTheVariablesOfTheirContext() {
+        context = context.withVariables( Map.of( "adder", "Adder" ) );
+        assertEquals( List.of( "x", "y", "z" ), names( completionsAt( "adder.x = 1;\nadder.|", Content.SPEC_STATEMENTS ) ) );
+        assertTrue( completionsAt( "ad|", Content.SPEC_STATEMENTS ).contains( new Item( "adder", Kind.VARIABLE, "Adder" ) ) );
+    }
+
+    @Test
+    public void chosenCompletionReplacesTheWholeTypedName() {
+        context = context.withVariables( Map.of( "$count", "int", "under_score", "int" ) );
+        for ( String typed : new String[] { "$co", "under_s" } ) {
+            JTextArea textArea = new JTextArea( "x = 1;\n" + typed );
+            textArea.setCaretPosition( textArea.getText().length() );
+            SpecCompletionProvider provider = new SpecCompletionProvider( Content.SPEC_STATEMENTS, context );
+            List<Completion> completions = provider.getCompletions( textArea );
+            assertEquals( 1, completions.size(), completions.toString() );
+            new AutoCompletion( provider ) {
+                {
+                    install( textArea );
+                    insertCompletion( completions.get( 0 ) );
+                }
+            };
+            assertEquals( "x = 1;\n" + completions.get( 0 ).getReplacementText(), textArea.getText() );
+        }
+    }
+
+    @Test
+    public void autoActivationOnlyInSpecificationText() {
+        String text = scheme( "        a.\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        int afterDot = text.indexOf( "a.\n" ) + 2;
+        assertTrue( SpecCompletions.isInSpecification( text, afterDot, Content.JAVA ) );
+        assertTrue( !SpecCompletions.isInSpecification( text, text.indexOf( "notSpec" ), Content.JAVA ) );
+        assertTrue( !SpecCompletions.isInSpecification( text, text.indexOf( "class Calc" ), Content.JAVA ) );
+    }
+}

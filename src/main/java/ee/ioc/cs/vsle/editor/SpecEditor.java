@@ -91,7 +91,7 @@ public class SpecEditor {
         
         final ProgramRunner runner = new ProgramRunner( container );
 
-        ProgramTextEditor programEditor = new ProgramTextEditor( runner.getId(), container.getPackage().getName() );
+        ProgramTextEditor programEditor = new ProgramTextEditor( runner.getId(), container.getPackage().getName(), container.getPackage() );
 
         programEditor.setSize( 700, 450 );
         programEditor.setDefaultCloseOperation( JFrame.EXIT_ON_CLOSE );

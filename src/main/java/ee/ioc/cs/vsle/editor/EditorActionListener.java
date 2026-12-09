@@ -33,6 +33,7 @@ import ee.ioc.cs.vsle.iconeditor.*;
 import ee.ioc.cs.vsle.table.gui.*;
 import ee.ioc.cs.vsle.util.*;
 import ee.ioc.cs.vsle.util.Console;
+import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.vclass.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -310,7 +311,7 @@ public class EditorActionListener implements ActionListener {
 
                     final ProgramRunner runner = new ProgramRunner( canv );
 
-                    ProgramTextEditor programEditor = new ProgramTextEditor( runner.getId(), canv.getTitle() );
+                    ProgramTextEditor programEditor = new ProgramTextEditor( runner.getId(), canv.getTitle(), canv.getPackage() );
 
                     programEditor.setSize( 700, 450 );
                     programEditor.setVisible( true );
@@ -318,7 +319,8 @@ public class EditorActionListener implements ActionListener {
                     notifyOnNullPackage(null);
                 }
             } else if ( e.getActionCommand().equals( Menu.EXTEND_SPEC ) ) {
-                new CodeViewer( Editor.getInstance().getCurrentCanvas().getScheme() );
+                Scheme scheme = Editor.getInstance().getCurrentCanvas().getScheme();
+                new CodeViewer( scheme, SpecContext.forScheme( scheme ) );
             } else if ( e.getActionCommand().equals( Menu.RUN ) ) {
                 Canvas canv = Editor.getInstance().getCurrentCanvas();
                 if ( canv != null ) {
