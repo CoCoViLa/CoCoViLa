@@ -25,16 +25,27 @@ fail() {
   exit 1
 }
 
+# Fails if the editor has exited, e.g. through System.exit or a JVM crash,
+# which need not log an exception.
+check_running() {
+  if ! kill -0 "$pid" 2>/dev/null; then
+    local status=0
+    wait "$pid" || status=$?
+    fail "exited with status $status $1"
+  fi
+}
+
 for ((i = 0; i < timeout_s; i++)); do
   if xwininfo -root -tree | grep -qF "\"$title"; then
     sleep 2 # let startup finish, then look for errors
     if grep -q "Exception in thread" editor.log; then
       fail "window appeared, but an uncaught exception was logged"
     fi
+    check_running "after its window appeared"
     echo "$title: window appeared after ${i}s"
     exit 0
   fi
-  kill -0 "$pid" 2>/dev/null || fail "exited before showing its window"
+  check_running "before showing its window"
   sleep 1
 done
 fail "no window after ${timeout_s}s"
