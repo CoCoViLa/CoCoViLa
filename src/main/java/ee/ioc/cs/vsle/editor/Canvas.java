@@ -35,6 +35,7 @@ import ee.ioc.cs.vsle.ccl.*;
 import ee.ioc.cs.vsle.event.*;
 import ee.ioc.cs.vsle.packageparse.*;
 import ee.ioc.cs.vsle.util.*;
+import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.vclass.*;
 import ee.ioc.cs.vsle.vclass.PackageClass.ComponentType;
 import ee.ioc.cs.vsle.vclass.Point;
@@ -1199,9 +1200,10 @@ public class Canvas extends JPanel implements ISchemeContainer {
         if (editor == null) {
             final PackageClass packageClass = vPackage.getClass(className);
             final String sourceFile = packageClass.getInfo().getSource();
-            CodeViewer cv = sourceFile != null
-                                ? new CodeViewer(new File(vPackage.getDir(), sourceFile))
-                                : new CodeViewer(className, getWorkDir());
+            File source = sourceFile != null
+                                ? new File(vPackage.getDir(), sourceFile)
+                                : new File(getWorkDir() + className + ".java");
+            CodeViewer cv = new CodeViewer(source, SpecContext.forPackage(vPackage));
             cv.setLocationRelativeTo( Editor.getInstance() );
             cv.open();
             

@@ -20,21 +20,29 @@ package ee.ioc.cs.vsle.editor.code;
  * #L%
  */
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
+import java.io.File;
+import java.util.function.BiConsumer;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -51,6 +59,7 @@ import org.fife.rsta.ui.search.FindDialog;
 import org.fife.rsta.ui.search.ReplaceDialog;
 import org.fife.rsta.ui.search.SearchEvent;
 import org.fife.rsta.ui.search.SearchListener;
+import org.fife.ui.autocomplete.AutoCompletion;
 import org.fife.ui.rsyntaxtextarea.AbstractTokenMakerFactory;
 import org.fife.ui.rsyntaxtextarea.ErrorStrip;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
@@ -58,6 +67,8 @@ import org.fife.ui.rsyntaxtextarea.TokenMakerFactory;
 import org.fife.ui.rsyntaxtextarea.folding.CurlyFoldParser;
 import org.fife.ui.rsyntaxtextarea.folding.FoldParserManager;
 import org.fife.ui.rsyntaxtextarea.modes.PlainTextTokenMaker;
+import org.fife.ui.rsyntaxtextarea.parser.ParserNotice;
+import org.fife.ui.rtextarea.Gutter;
 import org.fife.ui.rtextarea.RTextScrollPane;
 import org.fife.ui.rtextarea.SearchContext;
 import org.fife.ui.rtextarea.SearchEngine;
@@ -69,7 +80,9 @@ import ee.ioc.cs.vsle.util.FileFuncs;
 
 /**
  * The editor for package class sources and specifications: an {@link RSyntaxTextArea} with
- * specification-aware highlighting, line numbers, folding and find/replace.
+ * specification-aware highlighting, line numbers, folding, find/replace and, when it knows
+ * the package ({@link SpecContext}), error checking while typing, completion of types and
+ * variables, and Ctrl+click on a class name to open its source.
  */
 public class CodeEditor {
 
@@ -118,8 +131,11 @@ public class CodeEditor {
 
     /** Behind specification text, so that it stands out from the Java around it. */
     private static final Color SPEC_BACKGROUND = new Color( 0xEEF4FB );
+    private static final Icon ERROR_ICON = new ErrorIcon();
 
+    private final Content content;
     private final RSyntaxTextArea textArea;
+    private final RTextScrollPane scrollPane;
     private final JPanel component;
     private final PropertyChangeSupport changes = new PropertyChangeSupport( this );
 
@@ -133,10 +149,18 @@ public class CodeEditor {
     private final Action goToLineAction = new EditorAction( "Go to Line...", KeyEvent.VK_L, this::showGoToLineDialog );
     private Search search;
 
+    private SpecContext context;
+    private SpecErrorParser checker;
+    private AutoCompletion completion;
+    private SpecLinkGenerator links;
+
     /**
      * @param content what the editor holds
+     * @param context the package the text belongs to, or null: without it, there is no error
+     *        checking, completion or opening of classes
      */
-    public CodeEditor( Content content ) {
+    public CodeEditor( Content content, SpecContext context ) {
+        this.content = content;
         textArea = new RSyntaxTextArea( 25, 80 );
         boolean highlight = RuntimeProperties.isSyntaxHighlightingOn();
         if ( highlight ) {
@@ -157,8 +181,9 @@ public class CodeEditor {
             textArea.setFont( font );
         }
 
-        RTextScrollPane scrollPane = new RTextScrollPane( textArea, true );
+        scrollPane = new RTextScrollPane( textArea, true );
         scrollPane.setFoldIndicatorEnabled( highlight );
+        scrollPane.setIconRowHeaderEnabled( true );
 
         component = new JPanel( new BorderLayout() );
         component.add( scrollPane, BorderLayout.CENTER );
@@ -180,12 +205,49 @@ public class CodeEditor {
                 // attribute changes only
             }
         } );
+        textArea.addPropertyChangeListener( RSyntaxTextArea.PARSER_NOTICES_PROPERTY, e -> showNoticesInGutter() );
 
         for ( Action action : new Action[] { findAction, replaceAction, goToLineAction } ) {
             KeyStroke key = (KeyStroke) action.getValue( Action.ACCELERATOR_KEY );
             textArea.getInputMap().put( key, action.getValue( Action.NAME ) );
             textArea.getActionMap().put( action.getValue( Action.NAME ), action );
         }
+
+        setContext( context );
+    }
+
+    /**
+     * Changes the package the text belongs to, as when the text is saved in another directory.
+     * The text is checked again against the new package.
+     *
+     * @param newContext the package, or null to stop checking, completion and opening of classes
+     */
+    public void setContext( SpecContext newContext ) {
+        if ( checker != null ) {
+            textArea.removeParser( checker );
+            checker.dispose();
+            checker = null;
+        }
+        if ( completion != null ) {
+            completion.uninstall();
+            completion = null;
+        }
+        context = newContext;
+        if ( links != null ) {
+            links.setContext( newContext );
+        }
+        if ( newContext != null ) {
+            checker = new SpecErrorParser( textArea, content, newContext );
+            textArea.addParser( checker );
+            // the text area parses again only after an edit
+            textArea.forceReparsing( checker );
+            completion = SpecCompletionProvider.install( textArea, content, newContext );
+        }
+    }
+
+    /** The package the text belongs to, or null. */
+    public SpecContext getContext() {
+        return context;
     }
 
     /** The text area, for reading and changing the text. */
@@ -196,6 +258,15 @@ public class CodeEditor {
     /** The component to add to a window: the text area with its gutter and error strip. */
     public JComponent getComponent() {
         return component;
+    }
+
+    /**
+     * Opens class names with Ctrl+click: underlines a class of the package under the mouse
+     * while Ctrl is held and gives its source file to {@code opener}, along with whether
+     * Shift was held too. Does nothing while the editor has no package.
+     */
+    public void setClassOpener( BiConsumer<File, Boolean> opener ) {
+        links = SpecLinkGenerator.install( textArea, context, opener );
     }
 
     /** Replaces the text, forgets the edit history and takes the new text as saved. */
@@ -281,8 +352,9 @@ public class CodeEditor {
         dialog.dispose();
     }
 
-    /** Closes the dialogs of the editor. */
+    /** Stops the background work of the editor and closes its dialogs. */
     public void dispose() {
+        setContext( null );
         if ( search != null ) {
             search.dispose();
         }
@@ -302,6 +374,18 @@ public class CodeEditor {
         if ( nowModified != modified ) {
             modified = nowModified;
             changes.firePropertyChange( PROPERTY_MODIFIED, !nowModified, nowModified );
+        }
+    }
+
+    private void showNoticesInGutter() {
+        Gutter gutter = scrollPane.getGutter();
+        gutter.removeAllTrackingIcons();
+        for ( ParserNotice notice : textArea.getParserNotices() ) {
+            try {
+                gutter.addLineTrackingIcon( notice.getLine(), ERROR_ICON, notice.getMessage() );
+            } catch ( BadLocationException e ) {
+                // the notice is for text that has been deleted since
+            }
         }
     }
 
@@ -423,6 +507,35 @@ public class CodeEditor {
         @Override
         public String getSelectedText() {
             return textArea.getSelectedText();
+        }
+    }
+
+    /** A small red circle with a white cross, for lines with errors. */
+    private static final class ErrorIcon implements Icon {
+
+        private static final int SIZE = 12;
+
+        @Override
+        public void paintIcon( Component c, Graphics g, int x, int y ) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint( RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON );
+            g2.setColor( new Color( 0xD32F2F ) );
+            g2.fillOval( x, y, SIZE, SIZE );
+            g2.setColor( Color.WHITE );
+            g2.setStroke( new BasicStroke( 1.6f ) );
+            g2.drawLine( x + 4, y + 4, x + SIZE - 4, y + SIZE - 4 );
+            g2.drawLine( x + SIZE - 4, y + 4, x + 4, y + SIZE - 4 );
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return SIZE;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return SIZE;
         }
     }
 }

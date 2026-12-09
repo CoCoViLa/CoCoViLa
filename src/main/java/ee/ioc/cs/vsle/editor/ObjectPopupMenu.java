@@ -27,6 +27,7 @@ import javax.swing.*;
 
 import ee.ioc.cs.vsle.event.*;
 import ee.ioc.cs.vsle.util.*;
+import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.vclass.*;
 
 /**
@@ -289,7 +290,7 @@ public class ObjectPopupMenu extends JPopupMenu implements ActionListener {
         } else if ( Menu.VIEWCODE.equals( cmd ) ) {
             canvas.openClassCodeViewer( object.getClassName() );
         } else if ( Menu.OBJ_SPEC.equals( cmd ) ) {
-            new CodeViewer( object );
+            new CodeViewer( object, SpecContext.forObject( canvas.getPackage(), object ) );
         } else if ( Menu.SHOW_VALUES.equals( cmd ) ) {
             ProgramRunnerEvent event = new ProgramRunnerEvent( this, canvas.getLastProgramRunnerID(), ProgramRunnerEvent.SHOW_VALUES );
             event.setObjectName( object.isSuperClass() ? TypeUtil.TYPE_THIS : object.getName() );

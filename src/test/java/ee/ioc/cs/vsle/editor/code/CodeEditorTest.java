@@ -61,7 +61,7 @@ public class CodeEditorTest {
     @CsvSource( { "true, JAVA", "true, SPEC_STATEMENTS", "false, JAVA", "false, SPEC_STATEMENTS" } )
     public void ctrlSlashCommentsLinesOutAndBackIn( boolean highlight, Content content ) {
         RuntimeProperties.setSyntaxHighlightingOn( highlight );
-        CodeEditor editor = new CodeEditor( content );
+        CodeEditor editor = new CodeEditor( content, null );
         RSyntaxTextArea textArea = editor.getTextArea();
         textArea.setText( "double x;\n" );
         textArea.setCaretPosition( 0 );
@@ -76,7 +76,7 @@ public class CodeEditorTest {
 
     @Test
     public void modifiedUntilTheTextIsTheSavedTextAgain() {
-        CodeEditor editor = new CodeEditor( Content.JAVA );
+        CodeEditor editor = new CodeEditor( Content.JAVA, null );
         boolean[] lastEvent = new boolean[1];
         editor.addPropertyChangeListener( CodeEditor.PROPERTY_MODIFIED, e -> lastEvent[0] = (Boolean) e.getNewValue() );
         editor.load( "class A {}" );
