@@ -43,6 +43,7 @@ import ee.ioc.cs.vsle.parser.generated.SpecificationLanguageLexer;
 import ee.ioc.cs.vsle.parser.generated.SpecificationLanguageParser;
 import ee.ioc.cs.vsle.synthesize.AnnotatedClass;
 import ee.ioc.cs.vsle.synthesize.CodeGenerator;
+import ee.ioc.cs.vsle.util.TypeUtil;
 import ee.ioc.cs.vsle.vclass.AliasLength;
 import ee.ioc.cs.vsle.vclass.ClassField;
 
@@ -104,6 +105,9 @@ public final class SpecCompletions {
     }
 
     private static final List<String> KEYWORDS = List.of( "alias", "const", "static", "super", "void", "new" );
+
+    /** The type of an alias variable, for completion: "alias" is a keyword, so no class has the name. */
+    private static final String ALIAS = "alias";
 
     private SpecCompletions() {
     }
@@ -250,9 +254,14 @@ public final class SpecCompletions {
 
         List<Item> items = new ArrayList<>();
         if ( !request.path.isEmpty() ) {
-            AnnotatedClass type = resolve( request.path.split( "\\." ), variables, loader );
-            if ( type != null ) {
-                for ( ClassField field : type.getFields() ) {
+            String type = typeOfPath( request.path.split( "\\." ), variables, loader );
+            if ( ALIAS.equals( type ) ) {
+                items.add( new Item( "length", Kind.VARIABLE, TypeUtil.TYPE_INT ) ); // the number of its variables
+                return items;
+            }
+            AnnotatedClass spec = load( type, loader );
+            if ( spec != null ) {
+                for ( ClassField field : spec.getFields() ) {
                     if ( isVariable( field ) ) {
                         add( items, "", new Item( field.getName(), Kind.VARIABLE, typeOf( field ) ) );
                     }
@@ -291,7 +300,7 @@ public final class SpecCompletions {
     }
 
     static String typeOf( ClassField field ) {
-        return field.isAlias() ? "alias" : field.getType();
+        return field.isAlias() ? ALIAS : field.getType();
     }
 
     /**
@@ -305,21 +314,23 @@ public final class SpecCompletions {
                 && field.getName().indexOf( '.' ) < 0;
     }
 
-    /** The specification class reached by following a path of variable names, or null. */
-    private static AnnotatedClass resolve( String[] path, Map<String, String> variables, SpecificationLoader loader ) {
-        if ( loader == null ) {
-            return null;
-        }
-        AnnotatedClass type = load( variables.get( path[0] ), loader );
+    /**
+     * The type of the variable reached by following a path of variable names through
+     * specification classes, {@link #ALIAS} for an alias; null if the path leads nowhere known.
+     */
+    private static String typeOfPath( String[] path, Map<String, String> variables, SpecificationLoader loader ) {
+        String type = variables.get( path[0] );
         for ( int i = 1; i < path.length && type != null; i++ ) {
-            ClassField field = type.getFieldByName( path[i] );
-            type = field == null ? null : load( field.getType(), loader );
+            AnnotatedClass spec = load( type, loader );
+            ClassField field = spec == null ? null : spec.getFieldByName( path[i] );
+            type = field == null ? null : typeOf( field );
         }
         return type;
     }
 
     private static AnnotatedClass load( String typeName, SpecificationLoader loader ) {
-        if ( typeName == null || SpecTokenMaker.PRIMITIVE_TYPES.contains( typeName ) || typeName.endsWith( "]" ) ) {
+        if ( loader == null || typeName == null || ALIAS.equals( typeName )
+                || SpecTokenMaker.PRIMITIVE_TYPES.contains( typeName ) || typeName.endsWith( "]" ) ) {
             return null;
         }
         try {
@@ -368,7 +379,7 @@ public final class SpecCompletions {
 
             @Override
             public void enterAliasDeclaration( SpecificationLanguageParser.AliasDeclarationContext ctx ) {
-                putName( variables, ctx, "alias" );
+                putName( variables, ctx, ALIAS );
             }
         }, parser.metaInterface() );
 
