@@ -27,8 +27,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import javax.swing.JTextArea;
@@ -206,6 +210,91 @@ public class SpecCompletionsTest {
             };
             assertEquals( "x = 1;\n" + completions.get( 0 ).getReplacementText(), textArea.getText() );
         }
+    }
+
+    /** A specification marker in a comment or a string starts nothing, as the highlighting shows. */
+    @Test
+    public void markersInCommentsAndStringsStartNoSpecification() {
+        String inComment = scheme( "        // example /*@ co|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of(), completionsAt( inComment, Content.JAVA ) );
+        String inJavaString = "class Calc {\n    String s = \"/*@\";\n    int a|\n}\n";
+        assertEquals( List.of(), completionsAt( inJavaString, Content.JAVA ) );
+        String inJavaComment = "class Calc {\n    // see /*@\n    int a|\n}\n";
+        assertEquals( List.of(), completionsAt( inJavaComment, Content.JAVA ) );
+
+        String afterComment = scheme( "        /* note */ a.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of( "x", "y", "z" ), names( completionsAt( afterComment, Content.JAVA ) ) );
+        String afterString = scheme( "        s = \"a\\\"b\"; a.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of( "x", "y", "z" ), names( completionsAt( afterString, Content.JAVA ) ) );
+        String inString = scheme( "        s = \"a\\\" a.|\n" ).replace( "notSpec() { |}", "notSpec() { }" );
+        assertEquals( List.of(), completionsAt( inString, Content.JAVA ), "an escaped quote does not close it" );
+    }
+
+    private static List<String> replacements( List<Completion> completions ) {
+        return completions.stream().map( Completion::getReplacementText ).collect( Collectors.toList() );
+    }
+
+    /**
+     * The popup asks again on every key typed while it is open; the place stays the same. Once
+     * it has closed, the candidates are found again: the classes may have changed meanwhile.
+     */
+    @Test
+    public void candidatesAreKeptWhileThePopupShowsThem() {
+        List<String> found = new ArrayList<>();
+        SpecCompletionProvider provider = new SpecCompletionProvider( Content.SPEC_STATEMENTS,
+                context.withVariables( Map.of( "adder", "Adder" ) ), ( request, c ) -> {
+                    found.add( "found" );
+                    return SpecCompletions.candidates( request, c );
+                } );
+        boolean[] popupVisible = { false };
+        long[] now = { 0 };
+        provider.setPopupVisible( () -> popupVisible[0] );
+        provider.setClock( () -> now[0] );
+        JTextArea textArea = new JTextArea( "adder." );
+        textArea.setCaretPosition( 6 );
+        assertEquals( List.of( "x", "y", "z" ), replacements( provider.getCompletions( textArea ) ) );
+        popupVisible[0] = true;
+        now[0] += TimeUnit.MINUTES.toNanos( 1 );
+        textArea.append( "Y" );
+        textArea.setCaretPosition( 7 );
+        assertEquals( List.of( "y" ), replacements( provider.getCompletions( textArea ) ) );
+        assertEquals( 1, found.size(), "typing more of the name" );
+
+        popupVisible[0] = false;
+        assertEquals( List.of( "y" ), replacements( provider.getCompletions( textArea ) ) );
+        assertEquals( 2, found.size(), "after the popup closed" );
+
+        popupVisible[0] = true;
+        textArea.setText( "adder.x = 1;\nad" );
+        textArea.setCaretPosition( textArea.getText().length() );
+        assertEquals( List.of( "adder", "Adder" ), replacements( provider.getCompletions( textArea ) ) );
+        assertEquals( 3, found.size(), "another place" );
+    }
+
+    /** The popup opens a moment after a dot: the candidates are found meanwhile, off the event thread. */
+    @Test
+    public void candidatesAreFoundInTheBackgroundAfterADot() throws InterruptedException {
+        CountDownLatch release = new CountDownLatch( 1 );
+        List<String> threads = new CopyOnWriteArrayList<>();
+        SpecCompletionProvider provider = new SpecCompletionProvider( Content.SPEC_STATEMENTS,
+                context.withVariables( Map.of( "adder", "Adder" ) ), ( request, c ) -> {
+                    threads.add( Thread.currentThread().getName() );
+                    try {
+                        release.await( 10, TimeUnit.SECONDS );
+                    } catch ( InterruptedException e ) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return SpecCompletions.candidates( request, c );
+                } );
+        JTextArea textArea = new JTextArea( "x = 1;\nadder." );
+        assertTrue( provider.isAutoActivateOkay( textArea, textArea.getText().length() - 1 ) );
+        assertTrue( release.getCount() == 1, "did not wait for the candidates" );
+        release.countDown();
+
+        textArea.setCaretPosition( textArea.getText().length() );
+        assertEquals( List.of( "x", "y", "z" ), replacements( provider.getCompletions( textArea ) ) );
+        assertEquals( List.of( "Specification completion" ), threads );
+        assertTrue( !provider.isAutoActivateOkay( new JTextArea( "// adder." ), 8 ), "not in a comment" );
     }
 
     @Test
