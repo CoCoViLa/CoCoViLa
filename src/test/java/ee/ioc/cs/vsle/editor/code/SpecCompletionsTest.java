@@ -297,6 +297,18 @@ public class SpecCompletionsTest {
         assertTrue( !provider.isAutoActivateOkay( new JTextArea( "// adder." ), 8 ), "not in a comment" );
     }
 
+    /** AutoComplete sorts the list the provider returns, also when it is empty. */
+    @Test
+    public void ctrlSpaceOutsideTheSpecificationOffersNothing() {
+        SpecCompletionProvider provider = new SpecCompletionProvider( Content.JAVA, context );
+        String withCaret = scheme( "        // a comment|\n" );
+        for ( int caret : new int[] { withCaret.indexOf( '|' ), withCaret.lastIndexOf( '|' ) - 1 } ) {
+            JTextArea textArea = new JTextArea( withCaret.replace( "|", "" ) );
+            textArea.setCaretPosition( caret );
+            assertEquals( List.of(), provider.getCompletions( textArea ), "at " + caret );
+        }
+    }
+
     @Test
     public void autoActivationOnlyInSpecificationText() {
         String text = scheme( "        a.\n" ).replace( "notSpec() { |}", "notSpec() { }" );

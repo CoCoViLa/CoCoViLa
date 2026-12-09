@@ -113,7 +113,7 @@ final class SpecCompletionProvider extends DefaultCompletionProvider {
     protected List<Completion> getCompletionsImpl( JTextComponent comp ) {
         SpecCompletions.Request request = SpecCompletions.request( comp.getText(), comp.getCaretPosition(), content );
         if ( request == null ) {
-            return List.of();
+            return new ArrayList<>(); // AutoComplete sorts the list it is given
         }
         if ( !hasCandidatesFor( request ) ) {
             forget();
