@@ -1,0 +1,58 @@
+<?xml version='1.0' encoding='utf-8'?>
+<tables xmlns="cocovila" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="cocovila file:./table.xsd" xmlns:cocovila="cocovila">
+  <table id="times" description="x * y for x in 1..3, y in 1..4">
+    <input>
+      <var id="x" type="int"/>
+      <var id="y" type="int"/>
+    </input>
+    <output>
+      <var id="z" type="int"/>
+    </output>
+    <hrules>
+      <rule var="x" cond="eq" value="1">
+        <entry id="0"/>
+      </rule>
+      <rule var="x" cond="eq" value="2">
+        <entry id="1"/>
+      </rule>
+      <rule var="x" cond="eq" value="3">
+        <entry id="2"/>
+      </rule>
+    </hrules>
+    <vrules>
+      <rule var="y" cond="eq" value="1">
+        <entry id="0"/>
+      </rule>
+      <rule var="y" cond="eq" value="2">
+        <entry id="1"/>
+      </rule>
+      <rule var="y" cond="eq" value="3">
+        <entry id="2"/>
+      </rule>
+      <rule var="y" cond="eq" value="4">
+        <entry id="3"/>
+      </rule>
+    </vrules>
+    <data>
+      <row id="0">
+        <cell id="0">1</cell>
+        <cell id="1">2</cell>
+        <cell id="2">3</cell>
+        <cell id="3">4</cell>
+      </row>
+      <row id="1">
+        <cell id="0">2</cell>
+        <cell id="1">4</cell>
+        <cell id="2">6</cell>
+        <cell id="3">8</cell>
+      </row>
+      <row id="2">
+        <cell id="0">3</cell>
+        <cell id="1">6</cell>
+        <cell id="2">9</cell>
+        <cell id="3">12</cell>
+      </row>
+    </data>
+  </table>
+</tables>

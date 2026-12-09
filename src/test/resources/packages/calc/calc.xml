@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!DOCTYPE package SYSTEM "package.dtd">
+<!-- Test fixture: two connectable components, one realized through an expert table. -->
+<package>
+  <name>Calc</name>
+  <description>Synthesis test fixture</description>
+  <class type="class">
+    <name>Multiplier</name>
+    <description>Looks the product up in an expert table</description>
+    <icon>default.gif</icon>
+    <graphics>
+      <bounds x="0" y="0" width="100" height="40"/>
+      <rect x="0" y="0" width="100" height="40" colour="0" filled="false" fixed="false" stroke="1" linetype="0" transparency="255"/>
+    </graphics>
+    <ports>
+      <port name="x" type="int" x="0" y="10" portConnection="" strict="false"/>
+      <port name="y" type="int" x="0" y="30" portConnection="" strict="false"/>
+      <port name="product" type="int" x="100" y="20" portConnection="" strict="false"/>
+    </ports>
+    <fields>
+      <field name="x" type="int"/>
+      <field name="y" type="int"/>
+      <field name="product" type="int"/>
+    </fields>
+  </class>
+  <class type="class">
+    <name>Scale</name>
+    <description>Multiplies its input by a factor</description>
+    <icon>default.gif</icon>
+    <graphics>
+      <bounds x="0" y="0" width="100" height="40"/>
+      <rect x="0" y="0" width="100" height="40" colour="0" filled="false" fixed="false" stroke="1" linetype="0" transparency="255"/>
+    </graphics>
+    <ports>
+      <port name="in" type="int" x="0" y="20" portConnection="" strict="false"/>
+      <port name="out" type="int" x="100" y="20" portConnection="" strict="false"/>
+    </ports>
+    <fields>
+      <field name="in" type="int"/>
+      <field name="factor" type="int"/>
+      <field name="out" type="int"/>
+    </fields>
+  </class>
+</package>
