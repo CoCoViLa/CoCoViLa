@@ -1,5 +1,7 @@
 # CoCoViLa
 
+[![CI](https://github.com/CoCoViLa/CoCoViLa/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/CoCoViLa/CoCoViLa/actions/workflows/ci.yml)
+
 **Compiler Compiler for Visual Languages** is a framework for designing and implementing visual specification languages. You build a model by drawing a *scheme* from components and connecting their ports. CoCoViLa then synthesizes a Java program from the scheme, compiles it and runs it. It uses structural synthesis of programs: a planner works out how to compute the requested values from the relations the components declare.
 
 Homepage and documentation: http://cocovila.github.io/
