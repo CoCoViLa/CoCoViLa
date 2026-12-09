@@ -28,7 +28,9 @@ import java.util.Objects;
 
 import org.antlr.v4.runtime.ANTLRInputStream;
 import org.antlr.v4.runtime.BaseErrorListener;
+import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.CommonTokenStream;
+import org.antlr.v4.runtime.LexerNoViableAltException;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.RecognitionException;
 import org.antlr.v4.runtime.Recognizer;
@@ -127,14 +129,20 @@ public final class SpecChecker {
         Source source = statements ? new Source( text, STATEMENTS_PREFIX, STATEMENTS_SUFFIX ) : new Source( text, "", "" );
 
         SyntaxErrors syntaxErrors = new SyntaxErrors( source );
-        SpecificationLanguageLexer lexer = new SpecificationLanguageLexer( new ANTLRInputStream( source.parsed ) );
-        // Like the loader, ignore what the lexer cannot read: that includes the Java after the
-        // specification. Where it matters, the parser reports a missing or unexpected token.
+        CheckingLexer lexer = new CheckingLexer( new ANTLRInputStream( source.parsed ) );
         lexer.removeErrorListeners();
         SpecificationLanguageParser parser = new SpecificationLanguageParser( new CommonTokenStream( lexer ) );
         parser.removeErrorListeners();
         parser.addErrorListener( syntaxErrors );
         SpecificationLanguageParser.MetaInterfaceContext tree = parser.metaInterface();
+        Problem unreadable = lexer.problem( source );
+        if ( unreadable != null ) {
+            // the parser's errors from there on only say that the text ended
+            List<Problem> problems = new ArrayList<>();
+            syntaxErrors.problems.stream().filter( p -> p.getOffset() < unreadable.getOffset() ).forEach( problems::add );
+            problems.add( unreadable );
+            return problems;
+        }
         if ( !syntaxErrors.problems.isEmpty() ) {
             return syntaxErrors.problems;
         }
@@ -263,6 +271,55 @@ public final class SpecChecker {
                 return msg.substring( 0, expecting );
             }
             return msg;
+        }
+    }
+
+    /**
+     * The lexer of the loader, noting where it fails inside the specification. On a character
+     * that starts no token, such as the {@code #} of {@code double x#;}, the grammar's rule for
+     * the Java before a specification reads on to the end of the text, so the parser only
+     * finds that the text ended there; the error belongs at the character. The Java after the
+     * specification is not for this lexer to read, so it is ignored there.
+     */
+    private static final class CheckingLexer extends SpecificationLanguageLexer {
+
+        private int specStart = -1; // just after the start marker
+        private int specEnd = -1; // at the end marker
+        private int failedAt = -1; // where the first token the lexer could not read starts
+
+        CheckingLexer( CharStream input ) {
+            super( input );
+        }
+
+        /** The grammar skips the Java up to the start marker, and from the end marker on. */
+        @Override
+        public void skip() {
+            super.skip();
+            String text = getText();
+            if ( specStart < 0 && text.endsWith( SpecTokenMaker.SPEC_START ) ) {
+                specStart = getCharIndex();
+            } else if ( specStart >= 0 && specEnd < 0 && text.startsWith( SpecTokenMaker.SPEC_END ) ) {
+                specEnd = _tokenStartCharIndex;
+            }
+        }
+
+        @Override
+        public void notifyListeners( LexerNoViableAltException e ) {
+            if ( failedAt < 0 ) {
+                failedAt = _tokenStartCharIndex;
+            }
+        }
+
+        /** The character the lexer could not read inside the specification, or null. */
+        Problem problem( Source source ) {
+            int end = specEnd >= 0 ? specEnd : source.parsed.length();
+            if ( specStart < 0 || failedAt < specStart || failedAt >= end ) {
+                return null;
+            }
+            char c = source.parsed.charAt( failedAt );
+            String message = c == '"' ? "Invalid string literal"
+                    : c == '\'' ? "Invalid character literal" : "Unexpected '" + c + "'";
+            return source.problem( failedAt, failedAt, message );
         }
     }
 
