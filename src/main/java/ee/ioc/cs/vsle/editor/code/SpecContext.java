@@ -143,7 +143,6 @@ public final class SpecContext {
         return names;
     }
 
-    /** The source file of a class, or null if the package has none. */
     /**
      * Whether the package applies to the text of the file: the file is in the directory of
      * the package, or it is the source of one of its classes.
@@ -172,6 +171,7 @@ public final class SpecContext {
         }
     }
 
+    /** The source file of a class, or null if the package has none. */
     public File getSourceFile( String className ) {
         if ( className == null || className.isEmpty() || !className.matches( "[\\p{L}_$][\\p{L}\\p{N}_$]*" ) ) {
             return null;
