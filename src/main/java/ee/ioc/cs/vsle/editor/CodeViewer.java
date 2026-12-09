@@ -117,7 +117,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 		        context );
 		editor.addPropertyChangeListener( CodeEditor.PROPERTY_MODIFIED,
 		        evt -> modifiedChanged( Boolean.TRUE.equals( evt.getNewValue() ) ) );
-		// Ctrl+click opens a class here, Ctrl+Shift+click in a new window
+		// Ctrl+click (Cmd+click on macOS) opens a class here, with Shift in a new window
 		editor.setClassOpener( ( file, newWindow ) -> {
 		    if ( newWindow || mode == MODE.SPEC ) {
 		        new CodeViewer( file, context ).open();
