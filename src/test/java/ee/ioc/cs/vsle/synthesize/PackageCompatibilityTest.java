@@ -20,13 +20,15 @@ package ee.ioc.cs.vsle.synthesize;
  * #L%
  */
 
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -36,13 +38,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.Timeout;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
-import org.junit.runners.Parameterized.Parameter;
-import org.junit.runners.Parameterized.Parameters;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Compatibility check against real CoCoViLa packages: every scheme found under
@@ -53,7 +50,6 @@ import org.junit.runners.Parameterized.Parameters;
  * Skipped unless the property is set; CI checks out the public packages from
  * github.com/CoCoViLa and runs this test against them.
  */
-@RunWith(Parameterized.class)
 public class PackageCompatibilityTest {
 
     static final String PACKAGES_PROPERTY = "cocovila.packages";
@@ -83,18 +79,14 @@ public class PackageCompatibilityTest {
         { "HydraulicsDemo/TubeG_Sil_RY_TH_V_2x3D.syn", "requires Java 3D (javax.media.j3d)" },
     };
 
+    /** Generous; a scheme that takes longer has hit a planning blow-up. */
+    private static final Duration TIMEOUT = Duration.ofSeconds(120);
+
     private static final Pattern SCHEME_PACKAGE = Pattern.compile("<scheme[^>]*\\spackage=\"([^\"]+)\"");
     private static final Pattern PACKAGE_NAME = Pattern.compile("<package[^>]*>\\s*<name>([^<]+)</name>");
 
-    @Parameter(0)
-    public String name;
-    @Parameter(1)
-    public File packageXml;
-    @Parameter(2)
-    public File scheme;
-
-    @Parameters(name = "{0}")
-    public static Collection<Object[]> schemes() throws IOException {
+    /** Arguments of {@link #schemeSynthesizesAndCompiles}: name, package descriptor, scheme. */
+    static Collection<Object[]> schemes() throws IOException {
         String dir = System.getProperty(PACKAGES_PROPERTY);
         if (dir == null || dir.isEmpty()) {
             return Collections.singletonList(new Object[] { "skipped: -D" + PACKAGES_PROPERTY + " not set", null, null });
@@ -114,30 +106,31 @@ public class PackageCompatibilityTest {
         return result;
     }
 
-    /** Generous; a scheme that takes longer has hit a planning blow-up. */
-    @Rule
-    public Timeout timeout = Timeout.seconds(120);
-
-    @Test
-    public void schemeSynthesizesAndCompiles() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("schemes")
+    public void schemeSynthesizesAndCompiles(String name, File packageXml, File scheme) {
         assumeTrue(scheme != null);
         String path = name.replace(File.separatorChar, '/');
         for (String[] issue : KNOWN_ISSUES) {
-            assumeTrue("known issue: " + issue[1], !path.startsWith(issue[0]));
+            assumeTrue(!path.startsWith(issue[0]), "known issue: " + issue[1]);
         }
         if (packageXml == null) {
-            throw new AssertionError("No package descriptor found for " + scheme);
+            throw new AssertionError(path + ": no package descriptor found");
         }
-        SynthesizedProgram program = null;
-        try {
-            program = SynthesizedProgram.fromScheme(packageXml, scheme, true);
-            program.compile();
-        } catch (Exception e) {
-            if (program != null && !program.packageProblems.isEmpty()) {
-                throw new AssertionError("Package problems: " + program.packageProblems, e);
+        // Failures name the scheme, as the build log identifies a parameterized
+        // test only by its index. Planning does not react to interrupts, so a
+        // scheme that times out is left running in its own thread.
+        assertTimeoutPreemptively(TIMEOUT, () -> {
+            SynthesizedProgram program = null;
+            try {
+                program = SynthesizedProgram.fromScheme(packageXml, scheme, true);
+                program.compile();
+            } catch (Exception e) {
+                String problems = program != null && !program.packageProblems.isEmpty()
+                        ? "\npackage problems: " + program.packageProblems : "";
+                throw new AssertionError(path + ": " + e + problems, e);
             }
-            throw e;
-        }
+        }, () -> path + ": synthesis did not finish in time");
     }
 
     private static File findPackageXml(Path dir, String packageName) throws IOException {

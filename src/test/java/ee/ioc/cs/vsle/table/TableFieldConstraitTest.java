@@ -23,7 +23,8 @@ package ee.ioc.cs.vsle.table;
  * #L%
  */
 
-import org.junit.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import static ee.ioc.cs.vsle.table.TableFieldConstraint.*;
 
@@ -39,33 +40,33 @@ public class TableFieldConstraitTest {
         Range rc = new Range();
         rc.setMin( 1 );
         rc.setMax( 5 );
-        Assert.assertFalse( rc.verify( 0 ) );
-        Assert.assertTrue(rc.verify( 1 ));
-        Assert.assertTrue(rc.verify( 2 ));
-        Assert.assertTrue(rc.verify( 5 ));
-        Assert.assertFalse(rc.verify( 6 ));
+        Assertions.assertFalse( rc.verify( 0 ) );
+        Assertions.assertTrue(rc.verify( 1 ));
+        Assertions.assertTrue(rc.verify( 2 ));
+        Assertions.assertTrue(rc.verify( 5 ));
+        Assertions.assertFalse(rc.verify( 6 ));
         //>=1
         rc = new Range();
         rc.setMin( 1 );
-        Assert.assertFalse(rc.verify( 0 ));
-        Assert.assertTrue(rc.verify( 1 ));
-        Assert.assertTrue(rc.verify( 2 ));
+        Assertions.assertFalse(rc.verify( 0 ));
+        Assertions.assertTrue(rc.verify( 1 ));
+        Assertions.assertTrue(rc.verify( 2 ));
         //<=5
         rc = new Range();
         rc.setMax( 5 );
-        Assert.assertTrue(rc.verify( 2 ));
-        Assert.assertTrue(rc.verify( 5 ));
-        Assert.assertFalse(rc.verify( 6 ));
+        Assertions.assertTrue(rc.verify( 2 ));
+        Assertions.assertTrue(rc.verify( 5 ));
+        Assertions.assertFalse(rc.verify( 6 ));
     }
 
     @Test
     public void list() {
         List lc = new List();
         lc.setValueList( new Object[] { 1, 3, 5, 7 } );
-        Assert.assertFalse( lc.verify( 0 ) );
-        Assert.assertTrue( lc.verify( 1 ) );
-        Assert.assertFalse( lc.verify( 4 ) );
-        Assert.assertTrue( lc.verify( 5 ) );
-        Assert.assertFalse( lc.verify( 100 ) );
+        Assertions.assertFalse( lc.verify( 0 ) );
+        Assertions.assertTrue( lc.verify( 1 ) );
+        Assertions.assertFalse( lc.verify( 4 ) );
+        Assertions.assertTrue( lc.verify( 5 ) );
+        Assertions.assertFalse( lc.verify( 100 ) );
     }
 }

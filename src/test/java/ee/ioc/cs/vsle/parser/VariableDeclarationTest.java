@@ -24,13 +24,12 @@ import ee.ioc.cs.vsle.synthesize.AnnotatedClass;
 import ee.ioc.cs.vsle.synthesize.RelType;
 import ee.ioc.cs.vsle.synthesize.SpecParseException;
 import ee.ioc.cs.vsle.vclass.ClassField;
-import org.junit.Assume;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * @author Pavel Grigorenko
@@ -48,10 +47,10 @@ public class VariableDeclarationTest extends AbstractParserTest {
     assertClassRelation(ac, RelType.TYPE_EQUATION, "a", "a= 2");
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testPrimitiveTypeDeclaration_withExtraComma() {
     String spec = "int a, b,;";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -176,11 +175,11 @@ public class VariableDeclarationTest extends AbstractParserTest {
     assertClassRelation(ac, RelType.TYPE_EQUATION, "a.a", "a.a= 1");
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testMetaclassDeclaration_inlineFaultyAssignment() {
     specificationSourceProvider.add("Metaclass", wrapSpec( "int a;\n int b = 2;\n" ));
     String spec = "Metaclass a (a=1, b=), b;";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -203,8 +202,8 @@ public class VariableDeclarationTest extends AbstractParserTest {
     ClassField a = checkVarAndType(ac, "a", "int");
     ClassField b = checkVarAndType(ac, "b", "int");
     assertClassRelation(ac, RelType.TYPE_EQUATION, "a", "a= 2");
-    assertTrue("Should be static", a.isStatic());
-    assertTrue("Should be static", b.isStatic());
+    assertTrue(a.isStatic(), "Should be static");
+    assertTrue(b.isStatic(), "Should be static");
   }
 
   @Test
@@ -212,9 +211,9 @@ public class VariableDeclarationTest extends AbstractParserTest {
     String spec = "const double PI = 3.14;";
     AnnotatedClass ac = loadSpec(spec);
     ClassField PI = checkVarAndType(ac, "PI", "double");
-    assertTrue("Should be constant", PI.isConstant());
+    assertTrue(PI.isConstant(), "Should be constant");
     assertEquals("3.14", PI.getValue());
-    assertTrue("Should be no class relations", ac.getClassRelations().size() == 0);
+    assertTrue(ac.getClassRelations().size() == 0, "Should be no class relations");
   }
 
   @Test
@@ -264,15 +263,15 @@ public class VariableDeclarationTest extends AbstractParserTest {
     String spec = "const double PI = Math.PI;";
     AnnotatedClass ac = loadSpec(spec);
     ClassField PI = checkVarAndType(ac, "PI", "double");
-    assertTrue("Should be constant", PI.isConstant());
+    assertTrue(PI.isConstant(), "Should be constant");
     assertEquals("Math.PI", PI.getValue());
-    assertTrue("Should be no class relations", ac.getClassRelations().size() == 0);
+    assertTrue(ac.getClassRelations().size() == 0, "Should be no class relations");
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testConstantPrimitiveTypeDeclaration_noAssignment() {
     String spec = "const double PI;";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -282,31 +281,31 @@ public class VariableDeclarationTest extends AbstractParserTest {
     checkVarAndType(ac, "ready", "void");
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testDoubleDeclaration_twoVars() {
     String spec = "double x;" +
             "int x;";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testDoubleDeclaration_constAndVar() {
     String spec = "const double x = 2.0;" +
             "int x;";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testDoubleDeclaration_varAndAlias() {
     String spec = "double x;" +
             "alias x;";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   private ClassField checkVarAndType(AnnotatedClass ac, String var, String type) {
-    assertTrue("Variable '" + var + "' not found", ac.hasField(var));
+    assertTrue(ac.hasField(var), "Variable '" + var + "' not found");
     ClassField classField = ac.getFieldByName(var);
-    assertEquals("Type of variable '" + var + "' is incorrect", type, classField.getType());
+    assertEquals(type, classField.getType(), "Type of variable '" + var + "' is incorrect");
     return classField;
   }
 }

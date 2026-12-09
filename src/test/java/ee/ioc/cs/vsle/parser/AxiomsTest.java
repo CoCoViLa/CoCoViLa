@@ -21,14 +21,13 @@ package ee.ioc.cs.vsle.parser;
  */
 
 import ee.ioc.cs.vsle.synthesize.*;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.Iterator;
 
-import static org.junit.Assert.*;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * @author Pavel Grigorenko
@@ -68,10 +67,10 @@ public class AxiomsTest extends AbstractParserTest {
     assertClassRelation(ac, RelType.TYPE_JAVAMETHOD, vars(), vars("c"), "m");
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testSimpleAxiom_NoOutput() {
     String spec = "int c;\n c -> {m};";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -89,7 +88,7 @@ public class AxiomsTest extends AbstractParserTest {
     assertEquals(1, cr.getSubtasks().size());
     SubtaskClassRelation subtask = cr.getSubtasks().iterator().next();
     assertClassRelation(subtask, RelType.TYPE_SUBTASK, vars("x"), vars("y"), null);
-    assertFalse("Should not be independent", subtask.isIndependent());
+    assertFalse(subtask.isIndependent(), "Should not be independent");
   }
 
   @Test
@@ -101,7 +100,7 @@ public class AxiomsTest extends AbstractParserTest {
     assertEquals(1, cr.getSubtasks().size());
     SubtaskClassRelation subtask = cr.getSubtasks().iterator().next();
     assertClassRelation(subtask, RelType.TYPE_SUBTASK, vars("x.n", "u.m"), vars("y.k", "v.l"), null);
-    assertFalse("Should not be independent", subtask.isIndependent());
+    assertFalse(subtask.isIndependent(), "Should not be independent");
   }
 
   @Test
@@ -112,7 +111,7 @@ public class AxiomsTest extends AbstractParserTest {
     assertEquals(1, cr.getSubtasks().size());
     SubtaskClassRelation subtask = cr.getSubtasks().iterator().next();
     assertClassRelation(subtask, RelType.TYPE_SUBTASK, vars("x"), vars("y"), null);
-    assertFalse("Should not be independent", subtask.isIndependent());
+    assertFalse(subtask.isIndependent(), "Should not be independent");
   }
 
   @Test
@@ -125,29 +124,29 @@ public class AxiomsTest extends AbstractParserTest {
     {
       SubtaskClassRelation subtask = iterator.next();
       assertClassRelation(subtask, RelType.TYPE_SUBTASK, vars("x"), vars("y"), null);
-      assertFalse("Should not be independent", subtask.isIndependent());
+      assertFalse(subtask.isIndependent(), "Should not be independent");
     }
     {
       SubtaskClassRelation subtask = iterator.next();
       assertClassRelation(subtask, RelType.TYPE_SUBTASK, vars("u"), vars("v"), null);
-      assertFalse("Should not be independent", subtask.isIndependent());
+      assertFalse(subtask.isIndependent(), "Should not be independent");
     }
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testAxiom_withSubtaskBadOrder() {
     assumeTrue(specificationLoader.isAntlrParser());
     
     String spec = "int a, b, x, y, u, v;\n a, [u -> v] -> b {m};";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testAxiom_withTwoSubtaskBadOrder() {
     assumeTrue(specificationLoader.isAntlrParser());
 
     String spec = "int a, b, x, y, u, v;\n [x -> y], a, [u -> v] -> b {m};";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -164,16 +163,16 @@ public class AxiomsTest extends AbstractParserTest {
     assertClassRelation(ac, RelType.TYPE_UNIMPLEMENTED, vars("a"), vars("b"), null);
   }
 
-  @Test(expected = SpecParseException.class)
+  @Test
   public void testGoal_noOutput() {
     String spec = "int a, b;\n a, b ->;";
-    loadSpec(spec);
+    assertThrows(SpecParseException.class, () -> loadSpec(spec));
   }
 
-  @Test(expected = UnknownVariableException.class)
+  @Test
   public void testAxiom_UndeclaredVars() {
     String spec = "a -> b {methodName};";
-    loadSpec(spec);
+    assertThrows(UnknownVariableException.class, () -> loadSpec(spec));
   }
 
   @Test
@@ -187,7 +186,7 @@ public class AxiomsTest extends AbstractParserTest {
     assertEquals(1, cr.getSubtasks().size());
     SubtaskClassRelation subtask = cr.getSubtasks().iterator().next();
     assertClassRelation(subtask, RelType.TYPE_SUBTASK, vars("x"), vars("y"), null);
-    assertTrue("Should be independent", subtask.isIndependent());
+    assertTrue(subtask.isIndependent(), "Should be independent");
   }
 
   @Test
@@ -201,6 +200,6 @@ public class AxiomsTest extends AbstractParserTest {
     assertEquals(1, cr.getSubtasks().size());
     SubtaskClassRelation subtask = cr.getSubtasks().iterator().next();
     assertClassRelation(subtask, RelType.TYPE_SUBTASK, vars(), vars("y"), null);
-    assertTrue("Should be independent", subtask.isIndependent());
+    assertTrue(subtask.isIndependent(), "Should be independent");
   }
 }
