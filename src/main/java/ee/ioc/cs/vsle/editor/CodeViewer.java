@@ -203,7 +203,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 
 	    this.openFile = file;
 	    getRootPane().putClientProperty(DOC_FILE, file);
-	    useContextOf( file );
+	    useFile( file );
 
 		setTitle(file.getAbsolutePath());
 
@@ -243,7 +243,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 
 		if (FileFuncs.writeFile(openFileNew, getTextArea().getText())) {
 		    openFile = openFileNew;
-		    useContextOf( openFile );
+		    useFile( openFile );
 		    setTitle(openFile.getAbsolutePath());
 		    editor.markSaved();
 		    return true;
@@ -266,12 +266,13 @@ public class CodeViewer extends JFrame implements ActionListener {
 			setTitle( "" );
 			JFileChooser fc = new JFileChooser( ( openFile != null ) ? openFile.getParent() : null );
 			openFile = null;
+			editor.setSourceFile( null );
 			fc.setFileFilter( new CustomFileFilter( CustomFileFilter.EXT.JAVA ) );
 
 			if ( fc.showSaveDialog( CodeViewer.this ) == JFileChooser.APPROVE_OPTION ) {
 				this.openFile = fc.getSelectedFile();
 				setTitle( openFile.getAbsolutePath() );
-				useContextOf( openFile );
+				useFile( openFile );
 			}			
 		} else if ( e.getActionCommand().equals( "Open" ) ) {
 
@@ -314,11 +315,16 @@ public class CodeViewer extends JFrame implements ActionListener {
      * Keeps the package while the file is the source of one of its classes, and otherwise
      * takes the classes in the directory of the file as the package.
      */
-    private void useContextOf( File file ) {
+    /**
+     * The window shows {@code file} now: the text is checked against the classes of its
+     * package, and its own class is not a link.
+     */
+    private void useFile( File file ) {
         if ( context == null || !context.isSourceOf( file ) ) {
             context = SpecContext.forDirectory( file.getAbsoluteFile().getParentFile() );
             editor.setContext( context );
         }
+        editor.setSourceFile( file );
     }
 
     /**

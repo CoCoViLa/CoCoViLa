@@ -153,6 +153,7 @@ public class CodeEditor {
     private SpecErrorParser checker;
     private AutoCompletion completion;
     private SpecLinkGenerator links;
+    private File sourceFile;
 
     /**
      * @param content what the editor holds
@@ -267,6 +268,18 @@ public class CodeEditor {
      */
     public void setClassOpener( BiConsumer<File, Boolean> opener ) {
         links = SpecLinkGenerator.install( textArea, context, opener );
+        links.setOwnSource( sourceFile );
+    }
+
+    /**
+     * Sets the file the text is from, or null. Its own class is not a link: opening it would
+     * only load the same file again.
+     */
+    public void setSourceFile( File file ) {
+        sourceFile = file;
+        if ( links != null ) {
+            links.setOwnSource( file );
+        }
     }
 
     /** Replaces the text, forgets the edit history and takes the new text as saved. */
