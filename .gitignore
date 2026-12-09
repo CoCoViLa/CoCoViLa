@@ -1,6 +1,5 @@
 /dist
 /classes
-/webstart
 /generated
 /config.xml
 /classes
@@ -18,5 +17,3 @@ src/main/java/ee/ioc/cs/vsle/parser/generated
 target
 *.iml
 rebel.xml
-dist.properties
-keystore

@@ -293,6 +293,43 @@ public class SynthesisTest {
         assertEquals(14.0, (Double) program.get("s.sumOfSquares"), 0);
     }
 
+    /** Package code is compiled at the Java level of CoCoViLa's minimum supported Java version. */
+    @Test
+    public void componentsCanUseJava17LanguageFeatures() throws Throwable {
+        component("Shapes",
+                "class Shapes {\n" +
+                "    /*@ specification Shapes {\n" +
+                "        int sides;\n" +
+                "        double size, area;\n" +
+                "        String description;\n" +
+                "        sides, size -> area {area};\n" +
+                "        sides, area -> description {describe};\n" +
+                "    }@*/\n" +
+                "    record Polygon(int sides, double size) {}\n" +
+                "    double area(int sides, double size) {\n" +
+                "        Object shape = new Polygon(sides, size);\n" +
+                "        if (shape instanceof Polygon p && p.sides() == 4) return p.size() * p.size();\n" +
+                "        throw new IllegalArgumentException(\"only squares\");\n" +
+                "    }\n" +
+                "    String describe(int sides, double area) {\n" +
+                "        var name = switch (sides) {\n" +
+                "            case 3 -> \"triangle\";\n" +
+                "            case 4 -> \"square\";\n" +
+                "            default -> \"polygon\";\n" +
+                "        };\n" +
+                "        return \"\"\"\n" +
+                "            %s of area %s\"\"\".formatted(name, area);\n" +
+                "    }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Shapes s;\n" +
+                "s.sides = 4;\n" +
+                "s.size = 1.5;"), true).run();
+
+        assertEquals("square of area 2.25", program.get("s.description"));
+    }
+
     /**
      * Packages in the wild draw charts with JFreeChart, which CoCoViLa ships
      * for them; component code must keep compiling and linking against it.

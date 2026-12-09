@@ -62,6 +62,13 @@ public abstract class CCL extends URLClassLoader {
     public static final String 
             PROGRAM_CONTEXT = "ee.ioc.cs.vsle.api.ProgramContext";
 
+    /**
+     * Java version that package classes and generated programs are compiled
+     * for: the oldest Java CoCoViLa runs on (maven.compiler.release in pom.xml),
+     * so packages work on every supported Java version.
+     */
+    static final String JAVA_LANGUAGE_LEVEL = CompilerOptions.VERSION_17;
+
     // May be used by subclasses
     protected INameEnvironment environment;
 
@@ -263,12 +270,9 @@ public abstract class CCL extends URLClassLoader {
     protected CompilerOptions getCompilerOptions() {
         Map<String, String> settings = new HashMap<String, String>();
 
-        settings.put(CompilerOptions.OPTION_Compliance,
-                CompilerOptions.VERSION_1_8);
-        settings.put(CompilerOptions.OPTION_Source,
-                CompilerOptions.VERSION_1_8);
-        settings.put(CompilerOptions.OPTION_TargetPlatform,
-                CompilerOptions.VERSION_1_8);
+        settings.put(CompilerOptions.OPTION_Compliance, JAVA_LANGUAGE_LEVEL);
+        settings.put(CompilerOptions.OPTION_Source, JAVA_LANGUAGE_LEVEL);
+        settings.put(CompilerOptions.OPTION_TargetPlatform, JAVA_LANGUAGE_LEVEL);
 
         return new CompilerOptions(settings);
     }

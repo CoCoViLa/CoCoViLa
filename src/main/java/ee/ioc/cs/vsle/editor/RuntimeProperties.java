@@ -251,11 +251,17 @@ public class RuntimeProperties {
 
             for ( int i = 0; i < packages.length; i++ ) {
 
+                // an empty path denotes the current directory since Java 25
+                if ( packages[ i ].trim().length() == 0 )
+                    continue;
+
                 final File f = new File( packages[ i ] );
 
-                if ( f.exists() ) {
+                if ( f.isFile() ) {
 
-                    String packageName = f.getName().substring( 0, f.getName().indexOf( "." ) );
+                    String fileName = f.getName();
+                    int dot = fileName.indexOf( "." );
+                    String packageName = dot > 0 ? fileName.substring( 0, dot ) : fileName;
 
                     instance.recentPackages.put( packageName, f.getAbsolutePath() );
                 }
@@ -413,7 +419,14 @@ public class RuntimeProperties {
      */
     public static String[] getCompilationClasspaths() {
         if (instance.compilationClasspath != null) {
-            return instance.compilationClasspath.split(";");
+            List<String> paths = new ArrayList<String>();
+            for (String path : instance.compilationClasspath.split(";")) {
+                // skip empty entries: an empty path denotes the current directory since Java 25
+                if (path.trim().length() > 0) {
+                    paths.add(path);
+                }
+            }
+            return paths.toArray(new String[paths.size()]);
         }
         return null;
     }

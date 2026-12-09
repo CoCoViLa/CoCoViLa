@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: ['8', '21', '25']
+        java: ['17', '21', '25']
     steps:
       - uses: actions/checkout@v7
 
@@ -39,3 +39,12 @@ jobs:
 
       - name: Build and test
         run: ./mvnw -B verify -Dcocovila.packages="$RUNNER_TEMP/packages"
+
+      - name: Install a virtual X display
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils
+
+      - name: Start the editors
+        run: |
+          jar=target/cocovila-1.0-SNAPSHOT.jar
+          xvfb-run -a .github/scripts/editor-smoke-test.sh "$jar" ee.ioc.cs.vsle.editor.Editor "CoCoViLa - Scheme Editor"
+          xvfb-run -a .github/scripts/editor-smoke-test.sh "$jar" ee.ioc.cs.vsle.iconeditor.IconEditor "CoCoViLa - Class Editor"

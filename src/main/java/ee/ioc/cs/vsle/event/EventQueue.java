@@ -322,7 +322,7 @@ public class EventQueue extends Thread {
 			}
 			if ( ( ( ++evtCnt ) & evtCntBeforeYield ) == 0 )
 			{
-				yield();
+				Thread.yield();
 			}
 		}
 

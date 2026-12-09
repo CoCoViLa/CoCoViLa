@@ -72,12 +72,12 @@ public class RuleTableModel extends AbstractTableModel {
             
             int id = storage.getOrderedRowIds().get( rowIndex );
             
-            return new Boolean( storage.getHRules().get( columnIndex ).getEntries().contains( new Integer( id ) ) );
+            return Boolean.valueOf( storage.getHRules().get( columnIndex ).getEntries().contains( Integer.valueOf( id ) ) );
         }
         
         int id = storage.getOrderedColumnIds().get( columnIndex );
         
-        return new Boolean( storage.getVRules().get( rowIndex ).getEntries().contains( new Integer( id ) ) );
+        return Boolean.valueOf( storage.getVRules().get( rowIndex ).getEntries().contains( Integer.valueOf( id ) ) );
     }
     
     /**
