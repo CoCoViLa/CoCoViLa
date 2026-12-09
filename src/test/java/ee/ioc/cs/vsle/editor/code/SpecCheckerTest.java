@@ -159,6 +159,28 @@ public class SpecCheckerTest {
         assertEquals( List.of(), SpecChecker.check( "adder.x = 1;\n-> adder.z;\n", Content.SPEC_STATEMENTS, context ) );
     }
 
+    /**
+     * The lexer reads from a character that starts no token to the end of the text, so the
+     * parser finds the text ended there; the error is at the character instead.
+     */
+    @Test
+    public void characterThatStartsNoTokenIsTheError() {
+        String text = scheme( "        double x#;\n" );
+        assertEquals( List.of( new Problem( text.indexOf( '#' ), 1, "Unexpected '#'" ) ),
+                SpecChecker.check( text, Content.JAVA, context ) );
+        assertEquals( List.of( new Problem( 8, 1, "Unexpected '#'" ) ),
+                SpecChecker.check( "double x#;\n", Content.SPEC_STATEMENTS, context ) );
+
+        String unclosed = scheme( "        double y z;\n        String s = \"abc;\n" );
+        assertEquals( List.of( new Problem( unclosed.indexOf( "z;" ), 1, "extraneous input 'z' expecting ';'" ),
+                new Problem( unclosed.indexOf( '"' ), 1, "Invalid string literal" ) ),
+                SpecChecker.check( unclosed, Content.JAVA, context ), "with the errors before it" );
+
+        // the lexer reads the token after the end marker too, but that is Java, not the specification
+        String javaAfter = text.replace( "double x#;", "double x;" ).replace( "} @*/", "} @*/ #" );
+        assertEquals( List.of(), SpecChecker.check( javaAfter, Content.JAVA, context ) );
+    }
+
     @Test
     public void errorAtTheEndOfStatementsStaysInTheText() {
         String text = "adder.x = 1";
