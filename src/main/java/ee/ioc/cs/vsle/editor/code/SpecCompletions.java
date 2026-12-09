@@ -39,6 +39,7 @@ import ee.ioc.cs.vsle.parser.generated.SpecificationLanguageLexer;
 import ee.ioc.cs.vsle.parser.generated.SpecificationLanguageParser;
 import ee.ioc.cs.vsle.synthesize.AnnotatedClass;
 import ee.ioc.cs.vsle.synthesize.CodeGenerator;
+import ee.ioc.cs.vsle.vclass.AliasLength;
 import ee.ioc.cs.vsle.vclass.ClassField;
 
 /**
@@ -191,7 +192,7 @@ public final class SpecCompletions {
             AnnotatedClass type = resolve( path.split( "\\." ), variables, loader );
             if ( type != null ) {
                 for ( ClassField field : type.getFields() ) {
-                    if ( !CodeGenerator.SPEC_OBJECT_NAME.equals( field.getName() ) ) {
+                    if ( isVariable( field ) ) {
                         add( items, typed, new Item( field.getName(), Kind.VARIABLE, typeOf( field ) ) );
                     }
                 }
@@ -219,8 +220,19 @@ public final class SpecCompletions {
         }
     }
 
-    private static String typeOf( ClassField field ) {
+    static String typeOf( ClassField field ) {
         return field.isAlias() ? "alias" : field.getType();
+    }
+
+    /**
+     * Whether a field of a specification is a variable that can be written in one: not a
+     * field the parser adds (the object's name, the length of an alias, written
+     * {@code alias.length}), nor a nested variable that a package descriptor lists by its
+     * dotted name.
+     */
+    static boolean isVariable( ClassField field ) {
+        return !CodeGenerator.SPEC_OBJECT_NAME.equals( field.getName() ) && !( field instanceof AliasLength )
+                && field.getName().indexOf( '.' ) < 0;
     }
 
     /** The specification class reached by following a path of variable names, or null. */
@@ -294,7 +306,7 @@ public final class SpecCompletions {
             AnnotatedClass superClass = load( superType, loader );
             if ( superClass != null ) {
                 for ( ClassField field : superClass.getFields() ) {
-                    if ( !CodeGenerator.SPEC_OBJECT_NAME.equals( field.getName() ) ) {
+                    if ( isVariable( field ) ) {
                         variables.putIfAbsent( field.getName(), typeOf( field ) );
                     }
                 }

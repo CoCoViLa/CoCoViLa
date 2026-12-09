@@ -568,6 +568,14 @@ public class GObj implements Serializable, Cloneable,
         return specFields.get( specName );
     }
 
+    /**
+     * @return the variables of the object's specification, of which {@link #getFields()}
+     *         has only those the package descriptor shows
+     */
+    public Collection<ClassField> getSpecFields() {
+        return specFields.values();
+    }
+
     public void setGroup( boolean group ) {
         this.group = group;
     }

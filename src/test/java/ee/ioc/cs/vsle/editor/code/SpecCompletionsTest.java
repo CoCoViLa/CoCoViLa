@@ -42,6 +42,12 @@ import org.junit.jupiter.api.io.TempDir;
 import ee.ioc.cs.vsle.editor.code.CodeEditor.Content;
 import ee.ioc.cs.vsle.editor.code.SpecCompletions.Item;
 import ee.ioc.cs.vsle.editor.code.SpecCompletions.Kind;
+import ee.ioc.cs.vsle.synthesize.CodeGenerator;
+import ee.ioc.cs.vsle.vclass.Alias;
+import ee.ioc.cs.vsle.vclass.AliasLength;
+import ee.ioc.cs.vsle.vclass.ClassField;
+import ee.ioc.cs.vsle.vclass.GObj;
+import ee.ioc.cs.vsle.vclass.VPackage;
 
 /**
  * Completion offers the variables of a component after its name and a dot, and otherwise
@@ -161,6 +167,26 @@ public class SpecCompletionsTest {
         context = context.withVariables( Map.of( "adder", "Adder" ) );
         assertEquals( List.of( "x", "y", "z" ), names( completionsAt( "adder.x = 1;\nadder.|", Content.SPEC_STATEMENTS ) ) );
         assertTrue( completionsAt( "ad|", Content.SPEC_STATEMENTS ).contains( new Item( "adder", Kind.VARIABLE, "Adder" ) ) );
+    }
+
+    /** The package descriptor shows some variables as properties; the statements see them all. */
+    @Test
+    public void anObjectsStatementsSeeAllItsSpecificationVariables() {
+        GObj sensor = new GObj();
+        sensor.setClassName( "Sensor" );
+        ClassField reading = new ClassField( "reading", "int" );
+        Alias all = new Alias( "all", "double" );
+        sensor.addSpecField( new ClassField( CodeGenerator.SPEC_OBJECT_NAME, "String" ) );
+        sensor.addSpecField( new ClassField( "adder", "Adder" ) );
+        sensor.addSpecField( reading );
+        sensor.addSpecField( all );
+        sensor.addSpecField( new AliasLength( all, "Sensor" ) );
+        sensor.addSpecField( new ClassField( "adder.x", "double" ) ); // a nested property
+        sensor.addField( reading );
+        context = SpecContext.forObject( new VPackage( new File( packageDir, "pkg.xml" ) ), sensor );
+
+        assertEquals( Map.of( "adder", "Adder", "reading", "int", "all", "alias" ), context.getVariables() );
+        assertEquals( List.of( "x", "y", "z" ), names( completionsAt( "adder.|", Content.SPEC_STATEMENTS ) ) );
     }
 
     @Test
