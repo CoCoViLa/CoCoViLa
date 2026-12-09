@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE scheme SYSTEM "scheme.dtd">
+<scheme package="Calc">
+<object name="mul" type="Multiplier" static="false">
+<properties x="50" y="50" xsize="1.0" ysize="1.0" strict="false"/>
+<fields>
+<field name="x" type="int" nature="input"/>
+<field name="y" type="int" nature="input"/>
+<field name="product" type="int"/>
+</fields>
+</object>
+<object name="scale" type="Scale" static="false">
+<properties x="250" y="50" xsize="1.0" ysize="1.0" strict="false"/>
+<fields>
+<field name="in" type="int"/>
+<field name="factor" type="int" value="10"/>
+<field name="out" type="int" nature="goal"/>
+</fields>
+</object>
+<connection obj1="mul" port1="product" obj2="scale" port2="in" strict="false">
+<breakpoints/>
+</connection>
+</scheme>

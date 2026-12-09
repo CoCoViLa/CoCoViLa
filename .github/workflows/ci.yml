@@ -30,5 +30,12 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
 
+      # Real-world packages for PackageCompatibilityTest, which is skipped without them.
+      - name: Fetch CoCoViLa packages
+        run: |
+          for repo in DemoPackages DynamicSystemSimulator HVACmodel HydraulicsDemo geometry; do
+            git clone --quiet --depth 1 "https://github.com/CoCoViLa/$repo.git" "$RUNNER_TEMP/packages/$repo"
+          done
+
       - name: Build and test
-        run: ./mvnw -B verify
+        run: ./mvnw -B verify -Dcocovila.packages="$RUNNER_TEMP/packages"

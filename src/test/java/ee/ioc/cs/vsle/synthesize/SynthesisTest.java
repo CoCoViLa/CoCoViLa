@@ -1,0 +1,305 @@
+package ee.ioc.cs.vsle.synthesize;
+
+/*-
+ * #%L
+ * CoCoViLa
+ * %%
+ * Copyright (C) 2003 - 2017 Institute of Cybernetics at Tallinn University of Technology
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.hamcrest.CoreMatchers.containsString;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import ee.ioc.cs.vsle.ccl.CompileException;
+
+/**
+ * End-to-end synthesis: specifications are parsed, planned, turned into Java
+ * code, compiled in-process with ecj and executed; the tests check the
+ * values the generated program computes.
+ */
+public class SynthesisTest {
+
+    private static final String ADDER =
+            "class Adder {\n" +
+            "    /*@ specification Adder {\n" +
+            "        double a, b, sum;\n" +
+            "        a, b -> sum {add};\n" +
+            "    }@*/\n" +
+            "    double add(double a, double b) { return a + b; }\n" +
+            "}\n";
+
+    @Rule
+    public TemporaryFolder packageDir = new TemporaryFolder();
+
+    private void component(String name, String source) throws IOException {
+        Files.write(new File(packageDir.getRoot(), name + ".java").toPath(),
+                source.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private SynthesizedProgram synthesize(String rootSpec, boolean computeAll) {
+        return SynthesizedProgram.fromSpec(packageDir.getRoot(), rootSpec, computeAll);
+    }
+
+    private static String root(String spec) {
+        return "public class Main {\n    /*@ specification Main {\n" + spec + "\n    }@*/\n}\n";
+    }
+
+    @Test
+    public void axiomIsRealizedByComponentMethod() throws Throwable {
+        component("Adder", ADDER);
+
+        SynthesizedProgram program = synthesize(root(
+                "Adder x;\n" +
+                "x.a = 1.5;\n" +
+                "x.b = 2;"), true).run();
+
+        assertEquals(3.5, (Double) program.get("x.sum"), 0);
+    }
+
+    @Test
+    public void valuesFlowBetweenComponentsThroughEqualities() throws Throwable {
+        component("Adder", ADDER);
+
+        // the same shape the Scheme Editor generates for a port connection
+        SynthesizedProgram program = synthesize(root(
+                "Adder x, y;\n" +
+                "x.a = 1;\n" +
+                "x.b = 2;\n" +
+                "y.b = 10;\n" +
+                "y.a = x.sum;"), true).run();
+
+        assertEquals(13.0, (Double) program.get("y.sum"), 0);
+    }
+
+    @Test
+    public void equationIsSolvedForTheUnknownVariable() throws Throwable {
+        component("Rect",
+                "class Rect {\n" +
+                "    /*@ specification Rect {\n" +
+                "        double w, h, area;\n" +
+                "        area = w * h;\n" +
+                "    }@*/\n" +
+                "}\n");
+
+        SynthesizedProgram forward = synthesize(root(
+                "Rect r;\n" +
+                "r.w = 3;\n" +
+                "r.h = 4;"), true).run();
+        assertEquals(12.0, (Double) forward.get("r.area"), 0);
+
+        SynthesizedProgram inverse = synthesize(root(
+                "Rect r;\n" +
+                "r.w = 3;\n" +
+                "r.area = 12;"), true).run();
+        assertEquals(4.0, (Double) inverse.get("r.h"), 0);
+    }
+
+    @Test
+    public void goalDirectedPlanningRunsOnlyWhatTheGoalNeeds() throws Throwable {
+        component("Probe",
+                "class Probe {\n" +
+                "    /*@ specification Probe {\n" +
+                "        int a, b, c;\n" +
+                "        a -> b {copy};\n" +
+                "        a -> c {fail};\n" +
+                "    }@*/\n" +
+                "    int copy(int a) { return a; }\n" +
+                "    int fail(int a) { throw new IllegalStateException(\"not needed for the goal\"); }\n" +
+                "}\n");
+
+        String spec = root(
+                "Probe p;\n" +
+                "p.a = 7;\n" +
+                "-> p.b;");
+
+        assertEquals(7, synthesize(spec, false).run().get("p.b"));
+
+        try {
+            synthesize(spec, true).run();
+            fail("computing everything must also run the axiom that is not needed for the goal");
+        } catch (IllegalStateException expected) {
+            assertEquals("not needed for the goal", expected.getMessage());
+        }
+    }
+
+    @Test
+    public void goalInputsArePassedAsComputeArguments() throws Throwable {
+        component("Adder", ADDER);
+
+        SynthesizedProgram program = synthesize(root(
+                "Adder x;\n" +
+                "x.a, x.b -> x.sum;"), false).run(2.0, 5.0);
+
+        assertEquals(7.0, (Double) program.get("x.sum"), 0);
+    }
+
+    @Test
+    public void subtaskIsSynthesizedAndInvokedByTheComponent() throws Throwable {
+        component("Factorial",
+                "class Factorial {\n" +
+                "    /*@ specification Factorial {\n" +
+                "        double n, f, arg, val;\n" +
+                "        [arg -> val], n -> f {fact};\n" +
+                "        val = arg - 1;\n" +
+                "    }@*/\n" +
+                "    double fact(Subtask predecessor, double n) {\n" +
+                "        if (n == 0) return 1;\n" +
+                "        double prev = (Double) predecessor.run(new Object[] { n })[0];\n" +
+                "        return n * fact(predecessor, prev);\n" +
+                "    }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Factorial x;\n" +
+                "x.n = 5;"), true).run();
+
+        assertEquals(120.0, (Double) program.get("x.f"), 0);
+    }
+
+    @Test
+    public void typedAliasIsPassedAsTypedArray() throws Throwable {
+        component("Sum",
+                "class Sum {\n" +
+                "    /*@ specification Sum {\n" +
+                "        double a, b, c, total;\n" +
+                "        alias (double) values = (a, b, c);\n" +
+                "        values -> total {sum};\n" +
+                "    }@*/\n" +
+                "    double sum(double[] values) {\n" +
+                "        double total = 0;\n" +
+                "        for (double v : values) total += v;\n" +
+                "        return total;\n" +
+                "    }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Sum s;\n" +
+                "s.a = 1;\n" +
+                "s.b = 2;\n" +
+                "s.c = 3;"), true).run();
+
+        assertEquals(6.0, (Double) program.get("s.total"), 0);
+    }
+
+    @Test
+    public void untypedAliasIsPassedAsObjectArray() throws Throwable {
+        component("Describe",
+                "class Describe {\n" +
+                "    /*@ specification Describe {\n" +
+                "        int count;\n" +
+                "        String label, text;\n" +
+                "        alias parts = (count, label);\n" +
+                "        parts -> text {join};\n" +
+                "    }@*/\n" +
+                "    String join(Object[] parts) {\n" +
+                "        return parts[0] + \" \" + parts[1];\n" +
+                "    }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Describe d;\n" +
+                "d.count = 3;\n" +
+                "d.label = \"apples\";"), true).run();
+
+        assertEquals("3 apples", program.get("d.text"));
+    }
+
+    @Test
+    public void compilationErrorsInComponentCodeAreReported() throws Throwable {
+        component("Broken",
+                "class Broken {\n" +
+                "    /*@ specification Broken {\n" +
+                "        int a, b;\n" +
+                "        a -> b {calc};\n" +
+                "    }@*/\n" +
+                "    int calc(int a) { return \"not an int\"; }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Broken x;\n" +
+                "x.a = 1;"), true);
+        try {
+            program.compile();
+            fail("expected a compilation error");
+        } catch (CompileException e) {
+            assertThat(e.getMessage(), containsString("Type mismatch: cannot convert from String to int"));
+        }
+    }
+
+    @Test
+    public void componentsCanUseJava8LanguageFeaturesAndLibraries() throws Throwable {
+        component("Stats",
+                "import java.util.Arrays;\n" +
+                "import java.util.function.DoubleUnaryOperator;\n" +
+                "class Stats {\n" +
+                "    /*@ specification Stats {\n" +
+                "        double a, b, c, sumOfSquares;\n" +
+                "        a, b, c -> sumOfSquares {calc};\n" +
+                "    }@*/\n" +
+                "    double calc(double a, double b, double c) {\n" +
+                "        DoubleUnaryOperator square = x -> x * x;\n" +
+                "        return Arrays.stream(new double[] { a, b, c }).map(square).sum();\n" +
+                "    }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Stats s;\n" +
+                "s.a = 1;\n" +
+                "s.b = 2;\n" +
+                "s.c = 3;"), true).run();
+
+        assertEquals(14.0, (Double) program.get("s.sumOfSquares"), 0);
+    }
+
+    /**
+     * Packages in the wild draw charts with JFreeChart, which CoCoViLa ships
+     * for them; component code must keep compiling and linking against it.
+     */
+    @Test
+    public void componentsCanUseTheBundledJFreeChart() throws Throwable {
+        component("Series",
+                "import org.jfree.data.xy.XYSeries;\n" +
+                "import org.jfree.data.xy.XYSeriesCollection;\n" +
+                "class Series {\n" +
+                "    /*@ specification Series {\n" +
+                "        int n, count;\n" +
+                "        n -> count {build};\n" +
+                "    }@*/\n" +
+                "    int build(int n) {\n" +
+                "        XYSeries series = new XYSeries(\"squares\");\n" +
+                "        for (int i = 0; i < n; i++) series.add(i, i * i);\n" +
+                "        return new XYSeriesCollection(series).getItemCount(0);\n" +
+                "    }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Series s;\n" +
+                "s.n = 5;"), true).run();
+
+        assertEquals(5, program.get("s.count"));
+    }
+}
