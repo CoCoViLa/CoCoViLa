@@ -100,7 +100,7 @@ final class SpecCompletionProvider extends DefaultCompletionProvider {
 
     static AutoCompletion install( JTextComponent textArea, CodeEditor.Content content, SpecContext context ) {
         SpecCompletionProvider provider = new SpecCompletionProvider( content, context );
-        AutoCompletion completion = new AutoCompletion( provider );
+        AutoCompletion completion = new FittedAutoCompletion( provider );
         provider.setPopupVisible( completion::isPopupVisible );
         completion.setAutoActivationEnabled( true );
         completion.setAutoActivationDelay( 300 );
