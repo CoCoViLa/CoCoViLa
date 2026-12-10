@@ -28,6 +28,7 @@ import javax.swing.*;
 import javax.swing.text.*;
 
 import ee.ioc.cs.vsle.editor.code.CodeEditor;
+import ee.ioc.cs.vsle.editor.code.Shortcuts;
 import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.event.*;
 import ee.ioc.cs.vsle.vclass.VPackage;
@@ -197,10 +198,9 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
 
         contentPane.add( statusBar, BorderLayout.SOUTH );
 
-        // A focused code editor handles Ctrl+F itself; this covers the run results and the toolbars
+        // A focused code editor handles the find key itself; this covers the run results and the toolbars
         JRootPane rootPane = getRootPane();
-        rootPane.getInputMap( JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT ).put(
-                KeyStroke.getKeyStroke( KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK ), "find" );
+        rootPane.getInputMap( JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT ).put( Shortcuts.PLATFORM.find, "find" );
         rootPane.getActionMap().put( "find", new AbstractAction() {
             @Override
             public void actionPerformed( ActionEvent e ) {

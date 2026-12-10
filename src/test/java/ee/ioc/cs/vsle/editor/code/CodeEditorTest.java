@@ -26,8 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.event.ActionEvent;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
 
 import javax.swing.Action;
 import javax.swing.JMenuItem;
@@ -168,17 +166,33 @@ public class CodeEditorTest {
     }
 
     @Test
-    public void correctIndentationIsOnTheRightClickMenuAndCtrlShiftF() {
+    public void correctIndentationIsOnTheRightClickMenu() {
         CodeEditor editor = new CodeEditor( Content.JAVA, null );
-        RSyntaxTextArea textArea = editor.getTextArea();
         boolean onMenu = false;
-        for ( Component item : textArea.getPopupMenu().getComponents() ) {
+        for ( Component item : editor.getTextArea().getPopupMenu().getComponents() ) {
             onMenu |= item instanceof JMenuItem && ( (JMenuItem) item ).getAction() == editor.getCorrectIndentationAction();
         }
         assertTrue( onMenu );
-        Object name = textArea.getInputMap().get(
-                KeyStroke.getKeyStroke( KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK ) );
-        assertEquals( editor.getCorrectIndentationAction(), textArea.getActionMap().get( name ) );
+        editor.dispose();
+    }
+
+    /** Cmd on macOS, Ctrl elsewhere: the keys work in the text area and show in the menus. */
+    @Test
+    public void theCommandsAreOnTheKeysOfTheSystem() {
+        CodeEditor editor = new CodeEditor( Content.JAVA, null );
+        RSyntaxTextArea textArea = editor.getTextArea();
+        Shortcuts keys = Shortcuts.PLATFORM;
+        Object[][] commands = { { keys.find, editor.getFindAction() }, { keys.replace, editor.getReplaceAction() },
+            { keys.goToLine, editor.getGoToLineAction() },
+            { keys.correctIndentation, editor.getCorrectIndentationAction() } };
+        for ( Object[] command : commands ) {
+            Action action = (Action) command[1];
+            assertEquals( command[0], action.getValue( Action.ACCELERATOR_KEY ), (String) action.getValue( Action.NAME ) );
+            assertEquals( action, textArea.getActionMap().get( textArea.getInputMap().get( (KeyStroke) command[0] ) ),
+                    (String) action.getValue( Action.NAME ) );
+        }
+        assertEquals( keys.undo, editor.getUndoAction().getValue( Action.ACCELERATOR_KEY ) );
+        assertEquals( keys.redo, editor.getRedoAction().getValue( Action.ACCELERATOR_KEY ) );
         editor.dispose();
     }
 }

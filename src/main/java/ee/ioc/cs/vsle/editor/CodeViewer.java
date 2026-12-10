@@ -28,6 +28,7 @@ import javax.swing.*;
 import javax.swing.text.*;
 
 import ee.ioc.cs.vsle.editor.code.CodeEditor;
+import ee.ioc.cs.vsle.editor.code.Shortcuts;
 import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.util.*;
 
@@ -147,8 +148,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 		JMenuItem open = new JMenuItem( "Open..." );
 		open.setActionCommand( "Open" );
 		open.addActionListener(this);
-		open.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O,
-		        InputEvent.CTRL_DOWN_MASK));
+		open.setAccelerator(Shortcuts.PLATFORM.open);
 		open.setEnabled( mode == MODE.FILE );
 		fileMenu.add(open);
 
@@ -158,8 +158,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 		save.setActionCommand( "Save" );
 		save.addActionListener(this);
 		save.setMnemonic(KeyEvent.VK_S);
-		save.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S,
-		        InputEvent.CTRL_DOWN_MASK));
+		save.setAccelerator(Shortcuts.PLATFORM.save);
 		fileMenu.add(save);
 
 		JMenuItem saveAs = new JMenuItem( "Save As..." );
@@ -173,8 +172,7 @@ public class CodeViewer extends JFrame implements ActionListener {
 		JMenuItem close = new JMenuItem( "Close" );
 		close.setActionCommand( "Close" );
 		close.addActionListener(this);
-		close.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_W,
-		        InputEvent.CTRL_DOWN_MASK));
+		close.setAccelerator(Shortcuts.PLATFORM.close);
 
 		fileMenu.add(close);
 
