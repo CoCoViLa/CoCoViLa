@@ -23,9 +23,7 @@ package ee.ioc.cs.vsle.ccl;
 import java.io.*;
 import java.net.*;
 import java.util.*;
-import java.util.jar.*;
 
-import org.apache.commons.io.FileUtils;
 import org.eclipse.jdt.internal.compiler.batch.CompilationUnit;
 import org.eclipse.jdt.internal.compiler.batch.FileSystem;
 import org.eclipse.jdt.internal.compiler.env.INameEnvironment;
@@ -121,130 +119,7 @@ public class PackageClassLoader extends CCL implements INameEnvironment {
             }
         }
 
-        if(RuntimeProperties.isFromWebstart())
-        {
-            urls.addAll( getWebStartClasspath() );
-        }
-        
         return urls.toArray(new URL[urls.size()]);
-    }
-
-    private static boolean isJarsLoadedLocal = false;
-    private static List<URL> localJarsClassPath = null;
-    
-    /**
-     * Prepares classpath if the application has been started 
-     * from Java Web Start
-     * @return
-     */
-    private static synchronized List<URL> getWebStartClasspath() {
-        if (isJarsLoadedLocal) {
-            return localJarsClassPath;
-        }
-
-        List<URL> classpathJars = new ArrayList<URL>();
-
-        try {
-            
-            Set<String> systemLibs = new HashSet<String>();
-            for ( File file : getSystemLibs() ) {
-                systemLibs.add( file.getAbsolutePath() );
-            }
-            
-            for (Enumeration<?> e = PackageClassLoader.class
-                    .getClassLoader().getResources("META-INF/MANIFEST.MF"); e
-                    .hasMoreElements();) {
-                URL url = (URL) e.nextElement();
-                
-                URL localJarURL = getLocalJarURL(url, systemLibs);
-                
-                if (localJarURL != null) {
-                    classpathJars.add(localJarURL);
-                }
-            }
-        } catch (IOException exc) {
-            exc.printStackTrace();
-        }
-
-        isJarsLoadedLocal = true;
-        localJarsClassPath = classpathJars;
-
-        System.err.println("localJarsClassPath: " + localJarsClassPath);
-        
-        return localJarsClassPath;
-    }
-
-    /**
-     * Helper method for getWebStartClasspath() method.
-     * Returns a local URL of a jar for the classpath.
-     * If jar is a system lib, it is ignored.
-     * @param url
-     * @param systemLibs
-     * @return
-     */
-    private static URL getLocalJarURL(URL url, Collection<String> systemLibs) {
-        
-        String urlStrJar = getJarPath( url );
-        
-        //ignore if it is a system lib
-        if(systemLibs.contains( urlStrJar ))
-            return null;
-        
-        InputStream inputStreamJar = null;
-        File tempJar;
-        try {
-            //check if the file is already local
-            if(url.getPath().startsWith( "file:" )) 
-                return new File( urlStrJar ).toURI().toURL();
-            
-            JarFile jar = ( (JarURLConnection) url.openConnection() ).getJarFile();
-            inputStreamJar = new FileInputStream( jar.getName() );
-            
-            String strippedName = urlStrJar;
-            int dotIndex = strippedName.lastIndexOf('.');
-            if (dotIndex >= 0) {
-                strippedName = strippedName.substring(0, dotIndex);
-                strippedName = strippedName.replace("/", File.separator);
-                strippedName = strippedName.replace("\\", File.separator);
-                int slashIndex = strippedName.lastIndexOf(File.separator);
-                if (slashIndex >= 0) {
-                    strippedName = strippedName.substring(slashIndex + 1);
-                }
-            }
-            tempJar = File.createTempFile(strippedName, ".jar");
-            tempJar.deleteOnExit();
-            FileUtils.copyInputStreamToFile(inputStreamJar, tempJar);
-            return tempJar.toURI().toURL();
-        } catch (Exception ioe) {
-            ioe.printStackTrace();
-        } finally {
-            try {
-                if (inputStreamJar != null) {
-                    inputStreamJar.close();
-                }
-            } catch (IOException ioe) {
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Returns a path for a jar from a given url.
-     */
-    private static String getJarPath( URL url )
-    {
-        String urlString = url.getFile();
-
-        int idx;
-        if ((idx = urlString.indexOf( "!/" )) >= 0) {
-            urlString = urlString.substring(0, idx);
-        }
-
-        if (urlString.startsWith("file:")) {
-            return urlString.substring(5);
-        }
-
-        return urlString;
     }
 
     @Override

@@ -747,19 +747,9 @@ public class IconEditor extends JFrame {
      */
     public void exitApplication() {
 
-        boolean ws = RuntimeProperties.isFromWebstart();
-
-        int confirmed = JOptionPane.showConfirmDialog( null, (ws ? "Close" : "Exit") + " Application?", Menu.EXIT, JOptionPane.OK_CANCEL_OPTION );
-        switch ( confirmed ) {
-        case JOptionPane.CANCEL_OPTION:
-            break;
-        case JOptionPane.OK_OPTION:
-            if(ws) {
-                dispose();
-            }
-            else {
-                System.exit(0);
-            }
+        int confirmed = JOptionPane.showConfirmDialog( null, "Exit Application?", Menu.EXIT, JOptionPane.OK_CANCEL_OPTION );
+        if ( confirmed == JOptionPane.OK_OPTION ) {
+            System.exit( 0 );
         }
     }
 
@@ -1663,8 +1653,6 @@ public class IconEditor extends JFrame {
 
     static void createAndInitGUI( String[] args ) {
         assert SwingUtilities.isEventDispatchThread();
-
-        Editor.checkWebStart( args );
 
         RuntimeProperties.init();
 

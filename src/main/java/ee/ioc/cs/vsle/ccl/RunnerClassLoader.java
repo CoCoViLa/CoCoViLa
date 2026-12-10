@@ -69,10 +69,6 @@ public class RunnerClassLoader extends CCL {
             
             InputStream is = getSystemResourceAsStream(resString);
 
-            if( is == null && RuntimeProperties.isFromWebstart() ) {
-                is = Thread.currentThread().getContextClassLoader().getResourceAsStream( resString );
-            }
-
             if (is != null) {
                 byte[] classData = FileFuncs.getByteStreamContents(is);
                 if (classData != null) {
