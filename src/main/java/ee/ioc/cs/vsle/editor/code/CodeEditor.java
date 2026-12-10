@@ -38,6 +38,7 @@ import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.io.File;
+import java.util.List;
 import java.util.function.BiConsumer;
 
 import javax.swing.AbstractAction;
@@ -45,14 +46,17 @@ import javax.swing.Action;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.Element;
 
 import org.fife.rsta.ui.GoToDialog;
 import org.fife.rsta.ui.search.FindDialog;
@@ -147,6 +151,8 @@ public class CodeEditor {
     private final Action findAction = new EditorAction( "Find...", KeyEvent.VK_F, this::showFindDialog );
     private final Action replaceAction = new EditorAction( "Replace...", KeyEvent.VK_H, this::showReplaceDialog );
     private final Action goToLineAction = new EditorAction( "Go to Line...", KeyEvent.VK_L, this::showGoToLineDialog );
+    private final Action correctIndentationAction = new EditorAction( "Correct Indentation", KeyEvent.VK_F,
+            InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, this::correctIndentation );
     private Search search;
 
     private SpecContext context;
@@ -172,7 +178,7 @@ public class CodeEditor {
             textArea.setLineWrap( true );
             textArea.setWrapStyleWord( true );
         }
-        textArea.setTabSize( 4 );
+        textArea.setTabSize( Indentation.DEFAULT_TAB_SIZE );
         textArea.setMarkOccurrences( true );
         // statements are all specification: a background would tell nothing
         textArea.setSecondaryLanguageBackground( SpecTokenMaker.SPEC_LANGUAGE,
@@ -208,10 +214,15 @@ public class CodeEditor {
         } );
         textArea.addPropertyChangeListener( RSyntaxTextArea.PARSER_NOTICES_PROPERTY, e -> showNoticesInGutter() );
 
-        for ( Action action : new Action[] { findAction, replaceAction, goToLineAction } ) {
+        for ( Action action : new Action[] { findAction, replaceAction, goToLineAction, correctIndentationAction } ) {
             KeyStroke key = (KeyStroke) action.getValue( Action.ACCELERATOR_KEY );
             textArea.getInputMap().put( key, action.getValue( Action.NAME ) );
             textArea.getActionMap().put( action.getValue( Action.NAME ), action );
+        }
+        JPopupMenu popup = textArea.getPopupMenu();
+        if ( popup != null ) {
+            popup.addSeparator();
+            popup.add( new JMenuItem( correctIndentationAction ) );
         }
 
         setContext( context );
@@ -282,14 +293,75 @@ public class CodeEditor {
         }
     }
 
-    /** Replaces the text, forgets the edit history and takes the new text as saved. */
+    /** Replaces the text, forgets the edit history and takes the new text as saved. Null is no text. */
     public void load( String text ) {
+        useIndentationOf( text );
         textArea.setText( text );
         textArea.setCaretPosition( 0 );
         textArea.discardAllEdits();
         markSaved();
         undoAction.update();
         redoAction.update();
+    }
+
+    /** Replaces the text as an edit that can be undone, as when it is generated again. */
+    public void setText( String text ) {
+        useIndentationOf( text );
+        textArea.setText( text );
+    }
+
+    /**
+     * Indents as {@code text} is indented: Tab, and the indentation after an opening brace, give
+     * spaces in a text indented with spaces, as many as it takes for a level, and a tab otherwise.
+     */
+    private Indentation useIndentationOf( String text ) {
+        Indentation indentation = Indentation.of( text == null ? "" : text ); // no extended specification yet
+        textArea.setTabsEmulated( indentation.usesSpaces() );
+        textArea.setTabSize( indentation.getTabSize() );
+        return indentation;
+    }
+
+    /**
+     * Indents the lines of the selection, or all lines if nothing is selected, by how deeply
+     * their code is nested (see {@link Indentation#correct}), as one edit. The lines stay
+     * selected.
+     */
+    public void correctIndentation() {
+        String text = textArea.getText();
+        Indentation indentation = useIndentationOf( text );
+        Element root = textArea.getDocument().getDefaultRootElement();
+        int selectionStart = textArea.getSelectionStart();
+        int selectionEnd = textArea.getSelectionEnd();
+        boolean selection = selectionStart != selectionEnd;
+        int first = 0;
+        int last = root.getElementCount() - 1;
+        if ( selection ) {
+            first = root.getElementIndex( selectionStart );
+            last = root.getElementIndex( selectionEnd );
+            if ( last > first && root.getElement( last ).getStartOffset() == selectionEnd ) {
+                last--; // the selection ends where a line starts: that line is not in it
+            }
+        }
+        List<Indentation.Change> changes = indentation.correct( text, first, last, content );
+        if ( changes.isEmpty() ) {
+            return;
+        }
+        textArea.beginAtomicEdit();
+        try {
+            for ( int i = changes.size() - 1; i >= 0; i-- ) {
+                Indentation.Change change = changes.get( i );
+                int start = root.getElement( change.line ).getStartOffset();
+                textArea.getDocument().remove( start, change.oldLength );
+                textArea.getDocument().insertString( start, change.whitespace, null );
+            }
+        } catch ( BadLocationException e ) {
+            throw new IllegalStateException( e ); // the changes are made from this text
+        } finally {
+            textArea.endAtomicEdit();
+        }
+        if ( selection ) {
+            textArea.select( root.getElement( first ).getStartOffset(), root.getElement( last ).getEndOffset() - 1 );
+        }
     }
 
     /** Takes the current text as saved: {@link #isModified()} is false until it changes again. */
@@ -325,6 +397,10 @@ public class CodeEditor {
 
     public Action getGoToLineAction() {
         return goToLineAction;
+    }
+
+    public Action getCorrectIndentationAction() {
+        return correctIndentationAction;
     }
 
     /** Undo and redo buttons for a toolbar. */
@@ -446,9 +522,13 @@ public class CodeEditor {
         private final Runnable run;
 
         EditorAction( String name, int key, Runnable run ) {
+            this( name, key, InputEvent.CTRL_DOWN_MASK, run );
+        }
+
+        EditorAction( String name, int key, int modifiers, Runnable run ) {
             super( name );
             this.run = run;
-            putValue( ACCELERATOR_KEY, KeyStroke.getKeyStroke( key, InputEvent.CTRL_DOWN_MASK ) );
+            putValue( ACCELERATOR_KEY, KeyStroke.getKeyStroke( key, modifiers ) );
         }
 
         @Override
