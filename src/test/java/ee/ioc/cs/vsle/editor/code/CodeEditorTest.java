@@ -24,9 +24,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Component;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 
 import javax.swing.Action;
+import javax.swing.JMenuItem;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.text.DefaultEditorKit;
 
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextAreaEditorKit;
@@ -93,6 +100,85 @@ public class CodeEditorTest {
         editor.getTextArea().insert( "y", 0 );
         editor.markSaved();
         assertFalse( editor.isModified() );
+        editor.dispose();
+    }
+
+    /**
+     * Enter after an opening brace indents the next line as the text is indented. On the event
+     * thread, where the caret follows the edits.
+     */
+    @Test
+    public void enterIndentsWithSpacesOrATabAsTheTextDoes() throws Exception {
+        RuntimeProperties.setSyntaxHighlightingOn( true );
+        SwingUtilities.invokeAndWait( CodeEditorTest::enterAfterABrace );
+    }
+
+    private static void enterAfterABrace() {
+        CodeEditor editor = new CodeEditor( Content.JAVA, null );
+        RSyntaxTextArea textArea = editor.getTextArea();
+        Action enter = textArea.getActionMap().get( DefaultEditorKit.insertBreakAction );
+
+        editor.load( "class A {\n    int x;\n}\n" );
+        assertTrue( textArea.getTabsEmulated() );
+        textArea.setCaretPosition( "class A {".length() );
+        enter.actionPerformed( new ActionEvent( textArea, ActionEvent.ACTION_PERFORMED, "\n" ) );
+        assertEquals( "class A {\n    \n    int x;\n}\n", textArea.getText() );
+
+        editor.setText( "class A {\n\tint x;\n}\n" );
+        assertFalse( textArea.getTabsEmulated() );
+        textArea.setCaretPosition( "class A {".length() );
+        enter.actionPerformed( new ActionEvent( textArea, ActionEvent.ACTION_PERFORMED, "\n" ) );
+        assertEquals( "class A {\n\t\n\tint x;\n}\n", textArea.getText() );
+        editor.dispose();
+    }
+
+    /** An object with no extended specification yet has none to load. */
+    @Test
+    public void loadingNullLoadsNoText() {
+        CodeEditor editor = new CodeEditor( Content.SPEC_STATEMENTS, null );
+        editor.load( null );
+        assertEquals( "", editor.getTextArea().getText() );
+        assertFalse( editor.isModified() );
+        editor.dispose();
+    }
+
+    @Test
+    public void correctIndentationChangesTheSelectedLinesAsOneEdit() {
+        CodeEditor editor = new CodeEditor( Content.JAVA, null );
+        RSyntaxTextArea textArea = editor.getTextArea();
+        String text = "class A {\n    void f() {\nx();\n  y();\n  z();\n    }\n}\n";
+        editor.load( text );
+        int lineTwo = text.indexOf( "x();" );
+        textArea.select( lineTwo + 1, text.indexOf( "  z();" ) ); // ends where the line of z() starts
+
+        editor.correctIndentation();
+        String corrected = "class A {\n    void f() {\n        x();\n        y();\n  z();\n    }\n}\n";
+        assertEquals( corrected, textArea.getText() );
+        assertEquals( lineTwo, textArea.getSelectionStart(), "the lines stay selected" );
+        assertEquals( corrected.indexOf( "\n  z();" ), textArea.getSelectionEnd() );
+
+        textArea.undoLastAction();
+        assertEquals( text, textArea.getText(), "one edit" );
+
+        textArea.select( 0, 0 );
+        editor.correctIndentation();
+        assertEquals( "class A {\n    void f() {\n        x();\n        y();\n        z();\n    }\n}\n", textArea.getText(),
+                "all lines when nothing is selected" );
+        editor.dispose();
+    }
+
+    @Test
+    public void correctIndentationIsOnTheRightClickMenuAndCtrlShiftF() {
+        CodeEditor editor = new CodeEditor( Content.JAVA, null );
+        RSyntaxTextArea textArea = editor.getTextArea();
+        boolean onMenu = false;
+        for ( Component item : textArea.getPopupMenu().getComponents() ) {
+            onMenu |= item instanceof JMenuItem && ( (JMenuItem) item ).getAction() == editor.getCorrectIndentationAction();
+        }
+        assertTrue( onMenu );
+        Object name = textArea.getInputMap().get(
+                KeyStroke.getKeyStroke( KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK ) );
+        assertEquals( editor.getCorrectIndentationAction(), textArea.getActionMap().get( name ) );
         editor.dispose();
     }
 }

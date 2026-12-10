@@ -190,6 +190,8 @@ public class CodeViewer extends JFrame implements ActionListener {
 		find.setMnemonic(KeyEvent.VK_F);
 		editMenu.add(editor.getReplaceAction());
 		editMenu.add(editor.getGoToLineAction());
+		editMenu.add( new JSeparator() );
+		editMenu.add(editor.getCorrectIndentationAction());
 
 		menuBar.add(editMenu);
 

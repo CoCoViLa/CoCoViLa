@@ -316,13 +316,13 @@ public class ProgramTextEditor extends JFrame implements ActionListener, TextEdi
                     public void run() {
                         if ( type == ProgramRunnerFeedbackEvent.TEXT_SPECIFICATION ) {
 
-                            specEditor.getTextArea().setText( event.getText() );
+                            specEditor.setText( event.getText() );
                             specEditor.getTextArea().setCaretPosition( 0 );
                             tabbedPane.setSelectedComponent( specText );
 
                         } else if ( type == ProgramRunnerFeedbackEvent.TEXT_PROGRAM ) {
 
-                            programEditor.getTextArea().setText( event.getText() );
+                            programEditor.setText( event.getText() );
                             programEditor.getTextArea().setCaretPosition( 0 );
                             tabbedPane.setSelectedComponent( progText );
 
