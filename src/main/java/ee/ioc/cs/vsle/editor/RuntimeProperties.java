@@ -102,7 +102,7 @@ public class RuntimeProperties {
 
         defaultProperties = new Properties();
         defaultProperties.put( DOCUMENTATION_URL, "http://www.cs.ioc.ee/~cocovila/" );
-        defaultProperties.put( GENERATED_FILES_DIR, folders.generatedFolder( null ).toString() );
+        defaultProperties.put( GENERATED_FILES_DIR, "" );
         defaultProperties.put( COMPILATION_CLASSPATH, "" );
         defaultProperties.put( OPEN_PACKAGES, "" );
         defaultProperties.put( DEBUG_INFO, Integer.toString( 0 ) );
@@ -268,7 +268,7 @@ public class RuntimeProperties {
 
     public static void save() {
 
-        instance.runtimeProperties.setProperty( GENERATED_FILES_DIR, instance.genFileDir );
+        instance.runtimeProperties.setProperty( GENERATED_FILES_DIR, getGenFileDirSetting() );
         instance.runtimeProperties.setProperty( COMPILATION_CLASSPATH, instance.compilationClasspath );
         instance.runtimeProperties.setProperty( DEBUG_INFO, Integer.toString( instance.debugInfo ) );
         instance.runtimeProperties.setProperty( GRID_STEP, Integer.toString( instance.gridStep ) );
@@ -378,14 +378,26 @@ public class RuntimeProperties {
      *            the work folder, or blank for the default
      */
     public static void setGenFileDir( String genFileDir ) {
-        instance.genFileDir = folders.generatedFolder( genFileDir ).toString();
+        String current = instance.genFileDir;
+        // the folder set back as shown, e.g. by the Options dialog, keeps its form
+        if ( current == null
+                || !folders.generatedFolder( genFileDir ).equals( folders.generatedFolder( current ) ) ) {
+            instance.genFileDir = folders.generatedSetting( genFileDir );
+        }
     }
 
     /**
-     * @return the genFileDir
+     * @return the folder for generated files as saved: blank for the default
+     */
+    static String getGenFileDirSetting() {
+        return instance.genFileDir;
+    }
+
+    /**
+     * @return the folder for generated files, an absolute path
      */
     public static String getGenFileDir() {
-        return instance.genFileDir;
+        return folders.generatedFolder( instance.genFileDir ).toString();
     }
 
     /**

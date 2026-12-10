@@ -36,7 +36,7 @@ class RuntimePropertiesTest {
 
     @BeforeEach
     void remember() {
-        genFileDir = RuntimeProperties.getGenFileDir();
+        genFileDir = RuntimeProperties.getGenFileDirSetting();
     }
 
     @AfterEach
@@ -53,6 +53,36 @@ class RuntimePropertiesTest {
     void generatedFolderIsResolvedInTheWorkFolder() {
         RuntimeProperties.setGenFileDir( "generated" );
         assertEquals( WORK_FOLDER.resolve( "generated" ).toString(), RuntimeProperties.getGenFileDir() );
+    }
+
+    @Test
+    void theDefaultGeneratedFolderIsSavedBlank() {
+        // so that it follows the home folder and the default
+        RuntimeProperties.setGenFileDir( WORK_FOLDER.resolve( "generated" ).toString() );
+        assertEquals( "", RuntimeProperties.getGenFileDirSetting() );
+        assertEquals( WORK_FOLDER.resolve( "generated" ).toString(), RuntimeProperties.getGenFileDir() );
+    }
+
+    @Test
+    void aRelativeGeneratedFolderIsSavedRelative() {
+        RuntimeProperties.setGenFileDir( "out" );
+        assertEquals( "out", RuntimeProperties.getGenFileDirSetting() );
+        assertEquals( WORK_FOLDER.resolve( "out" ).toString(), RuntimeProperties.getGenFileDir() );
+    }
+
+    @Test
+    void settingTheShownFolderBackKeepsARelativeSetting() {
+        // the Options dialog shows the resolved folder and sets it back on OK
+        RuntimeProperties.setGenFileDir( "out" );
+        RuntimeProperties.setGenFileDir( RuntimeProperties.getGenFileDir() );
+        assertEquals( "out", RuntimeProperties.getGenFileDirSetting() );
+    }
+
+    @Test
+    void invalidGeneratedFolderIsTheDefault() {
+        RuntimeProperties.setGenFileDir( "gen\0erated" );
+        assertEquals( WORK_FOLDER.resolve( "generated" ).toString(), RuntimeProperties.getGenFileDir() );
+        assertEquals( "", RuntimeProperties.getGenFileDirSetting() );
     }
 
     @Test

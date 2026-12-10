@@ -102,6 +102,34 @@ class UserFoldersTest {
         assertEquals( generated, folders.generatedFolder( "  " ) );
     }
 
+    @Test
+    void invalidGeneratedFolderIsTheDefault() {
+        // NUL is invalid everywhere; on Windows also quotes, <>|?* and more
+        assertEquals( Path.of( "/h/CoCoViLa/generated" ),
+                on( "Linux", Map.of() ).generatedFolder( "gen\0erated" ) );
+    }
+
+    @Test
+    void generatedFolderIsStripped() {
+        assertEquals( Path.of( "/tmp/g" ), on( "Linux", Map.of() ).generatedFolder( " /tmp/g " ) );
+    }
+
+    @Test
+    void theDefaultGeneratedFolderIsStoredBlank() {
+        UserFolders folders = on( "Linux", Map.of() );
+        assertEquals( "", folders.generatedSetting( "/h/CoCoViLa/generated" ) );
+        assertEquals( "", folders.generatedSetting( "generated" ) );
+        assertEquals( "", folders.generatedSetting( null ) );
+        assertEquals( "", folders.generatedSetting( "gen\0erated" ) );
+    }
+
+    @Test
+    void otherGeneratedFoldersAreStoredAsGiven() {
+        UserFolders folders = on( "Linux", Map.of() );
+        assertEquals( "out", folders.generatedSetting( "out" ) );
+        assertEquals( "/tmp/g", folders.generatedSetting( " /tmp/g " ) );
+    }
+
     // The import, in a temporary home and start folder.
 
     private Path home() {

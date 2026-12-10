@@ -23,6 +23,7 @@ package ee.ioc.cs.vsle.editor;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -82,12 +83,28 @@ final class UserFolders {
     /**
      * @param setting the generated files folder as set by the user: a path
      *            relative to the work folder, an absolute path, or blank for
-     *            the default
+     *            the default. A path this system cannot use is the default.
      */
     Path generatedFolder( String setting ) {
-        return setting == null || setting.isBlank()
-                ? workFolder.resolve( "generated" )
-                : workFolder.resolve( setting );
+        Path defaultFolder = workFolder.resolve( "generated" );
+        if ( setting == null || setting.isBlank() ) {
+            return defaultFolder;
+        }
+        try {
+            return workFolder.resolve( setting.strip() );
+        } catch ( InvalidPathException e ) {
+            logger.warn( "Generated files go to {}: \"{}\" is not a valid folder", defaultFolder, setting );
+            return defaultFolder;
+        }
+    }
+
+    /**
+     * @return what to store for a generated files folder: blank for the
+     *         default, so that it follows the home folder, else the folder
+     *         as given
+     */
+    String generatedSetting( String folder ) {
+        return generatedFolder( folder ).equals( generatedFolder( null ) ) ? "" : folder.strip();
     }
 
     /**
