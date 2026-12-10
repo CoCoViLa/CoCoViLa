@@ -35,8 +35,18 @@ public class KeyOps implements KeyListener {
 		this.canvas = canvas;
 	}
 
+	/**
+	 * Highlight Ports and Properties, on their keys with Cmd (Ctrl). Clone is the
+	 * editor's action, bound to its key in the window.
+	 */
 	public void keyPressed(KeyEvent e) {
-		// ignore
+		if (Shortcuts.is(e, Shortcuts.PLATFORM.highlightPorts)) {
+			canvas.hilightPorts();
+			e.consume();
+		} else if (Shortcuts.is(e, Shortcuts.PLATFORM.properties)) {
+			canvas.openPropertiesDialog();
+			e.consume();
+		}
 	} // keyPressed
 
 	public void keyTyped(KeyEvent e) {
@@ -45,13 +55,7 @@ public class KeyOps implements KeyListener {
 
 	public void keyReleased(KeyEvent e) {
 
-		if (e.getKeyCode() == 68) {   // event: clone object(s), key: ctrl+d
-			canvas.cloneObject();
-//		} else if (e.getKeyCode() == 71) { // event: group objects, key: ctrl+g
-//			canvas.groupObjects();
-//		} else if (e.getKeyCode() == 85) { // event: ungroup objects, key: ctrl+u
-//			canvas.ungroupObjects();
-		} else if (e.getKeyCode() == 39) { // event: move shape to right, key: right arrow key
+		if (e.getKeyCode() == 39) { // event: move shape to right, key: right arrow key
 			canvas.moveObjects(MOVE_STEP, 0);
 		} else if (e.getKeyCode() == 37) { // event: move shape to left, key: left arrow key
 			canvas.moveObjects(-MOVE_STEP, 0);
@@ -59,10 +63,6 @@ public class KeyOps implements KeyListener {
 			canvas.moveObjects(0, -MOVE_STEP);
 		} else if (e.getKeyCode() == 40) { // event: move shape down, key: down arrow key
 			canvas.moveObjects(0, MOVE_STEP);
-		} else if (e.getKeyCode() == 72) {// event: hilight object ports, key: ctrl+h
-			canvas.hilightPorts();
-		} else if (e.getKeyCode() == 82) {	// event: open object properties, key: ctrl+r
-			canvas.openPropertiesDialog();
 		} else if (e.getKeyCode() == 27) {	// event: escape key, return to selection
 			// setState() takes care of cancelAdding() if needed
 			canvas.mListener.setState(State.selection);

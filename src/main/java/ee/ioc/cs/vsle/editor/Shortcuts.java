@@ -33,6 +33,7 @@ import org.fife.ui.rtextarea.RTextArea;
  * gives a key with the one or the other. Where Cmd with the letter means something else on a
  * Mac, the key is another: Cmd+H hides the application, so Replace is Cmd+Option+F, as in Mac
  * editors, and Highlight Ports Cmd+Shift+H. Redo is Cmd+Shift+Z, as in other Mac applications.
+ * The commands of the canvases are on these keys only, not on their letters alone.
  * <p>
  * Completion stays on Ctrl+Space everywhere, as Cmd+Space opens Spotlight, and the text area
  * keeps the Mac's own Ctrl keys for moving the caret (Ctrl+A, Ctrl+E, Ctrl+F and others).
@@ -56,6 +57,8 @@ public final class Shortcuts {
     public final KeyStroke close;
     /** Highlight Ports of an object in a scheme. */
     public final KeyStroke highlightPorts;
+    /** The properties of an object in a scheme: Cmd+I as Get Info on a Mac (Cmd+R reloads the scheme). */
+    public final KeyStroke properties;
 
     /** @param mac whether these are the keys of macOS */
     Shortcuts( boolean mac ) {
@@ -70,6 +73,7 @@ public final class Shortcuts {
         save = menu( KeyEvent.VK_S );
         close = menu( KeyEvent.VK_W );
         highlightPorts = mac ? menu( KeyEvent.VK_H, InputEvent.SHIFT_DOWN_MASK ) : menu( KeyEvent.VK_H );
+        properties = menu( KeyEvent.VK_I );
     }
 
     /** {@code key} with Cmd on macOS and Ctrl elsewhere. */
@@ -85,5 +89,10 @@ public final class Shortcuts {
     /** Whether Cmd on macOS, or Ctrl elsewhere, is down in {@code e}. */
     public boolean isMenuKeyDown( InputEvent e ) {
         return ( e.getModifiersEx() & menuKey ) != 0;
+    }
+
+    /** Whether {@code e} is a key being pressed as {@code key}, with no other modifier. */
+    public static boolean is( KeyEvent e, KeyStroke key ) {
+        return e.getID() == KeyEvent.KEY_PRESSED && key.equals( KeyStroke.getKeyStrokeForEvent( e ) );
     }
 }
