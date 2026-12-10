@@ -48,6 +48,19 @@
       <artifactId>rstaui</artifactId>
       <version>4.0.0</version>
     </dependency>
+    <dependency>
+      <!-- Java completion in the code editor -->
+      <groupId>com.fifesoft</groupId>
+      <artifactId>languagesupport</artifactId>
+      <version>4.0.0</version>
+      <exclusions>
+        <exclusion>
+          <!-- only its JavaScript support needs Rhino -->
+          <groupId>org.mozilla</groupId>
+          <artifactId>rhino-all</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
 
     <dependency>
       <groupId>org.antlr</groupId>

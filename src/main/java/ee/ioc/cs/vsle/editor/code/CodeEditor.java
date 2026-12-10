@@ -83,9 +83,10 @@ import ee.ioc.cs.vsle.util.FileFuncs;
 
 /**
  * The editor for package class sources and specifications: an {@link RSyntaxTextArea} with
- * specification-aware highlighting, line numbers, folding, find/replace and, when it knows
- * the package ({@link SpecContext}), error checking while typing, completion of types and
- * variables, and Ctrl+click (Cmd+click on macOS) on a class name to open its source.
+ * specification-aware highlighting, line numbers, folding, find/replace, completion in Java
+ * code and, when it knows the package ({@link SpecContext}), error checking while typing,
+ * completion of types and variables in specifications, and Ctrl+click (Cmd+click on macOS)
+ * on a class name to open its source.
  */
 public class CodeEditor {
 
@@ -157,6 +158,7 @@ public class CodeEditor {
 
     private SpecContext context;
     private SpecErrorParser checker;
+    private CodeCompletionProvider completions;
     private AutoCompletion completion;
     private SpecLinkGenerator links;
     private File sourceFile;
@@ -164,7 +166,7 @@ public class CodeEditor {
     /**
      * @param content what the editor holds
      * @param context the package the text belongs to, or null: without it, there is no error
-     *        checking, completion or opening of classes
+     *        checking, completion in specifications or opening of classes
      */
     public CodeEditor( Content content, SpecContext context ) {
         this.content = content;
@@ -232,9 +234,15 @@ public class CodeEditor {
      * Changes the package the text belongs to, as when the text is saved in another directory.
      * The text is checked again against the new package.
      *
-     * @param newContext the package, or null to stop checking, completion and opening of classes
+     * @param newContext the package, or null to stop checking, completion in specifications and
+     *        opening of classes; Java code is still completed, with the classes of no package
      */
     public void setContext( SpecContext newContext ) {
+        useContext( newContext, true );
+    }
+
+    /** @param completing whether the text is completed, as it is until the editor is disposed */
+    private void useContext( SpecContext newContext, boolean completing ) {
         if ( checker != null ) {
             textArea.removeParser( checker );
             checker.dispose();
@@ -242,7 +250,9 @@ public class CodeEditor {
         }
         if ( completion != null ) {
             completion.uninstall();
+            completions.dispose();
             completion = null;
+            completions = null;
         }
         context = newContext;
         if ( links != null ) {
@@ -253,7 +263,10 @@ public class CodeEditor {
             textArea.addParser( checker );
             // the text area parses again only after an edit
             textArea.forceReparsing( checker );
-            completion = SpecCompletionProvider.install( textArea, content, newContext );
+        }
+        if ( completing && CodeCompletionProvider.hasCompletions( content, newContext ) ) {
+            completions = new CodeCompletionProvider( textArea, content, newContext );
+            completion = completions.install( textArea );
         }
     }
 
@@ -443,7 +456,7 @@ public class CodeEditor {
 
     /** Stops the background work of the editor and closes its dialogs. */
     public void dispose() {
-        setContext( null );
+        useContext( null, false );
         if ( search != null ) {
             search.dispose();
         }
