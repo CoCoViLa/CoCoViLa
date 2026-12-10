@@ -399,6 +399,8 @@ public class EditorActionListener implements ActionListener {
                 JDialog ess = new ExpertSystemShellWelcomeDialog();
                 ess.setLocationRelativeTo( Editor.getInstance() );
                 ess.setVisible(true);
+            } else if ( e.getActionCommand().equals( Menu.CLASS_EDITOR ) ) {
+                IconEditor.openFromSchemeEditor();
             } else if ( e.getActionCommand().equals( Menu.CLASSPAINTER ) ) {
                 Canvas canvas = Editor.getInstance().getCurrentCanvas();
                 if ( canvas != null ) {

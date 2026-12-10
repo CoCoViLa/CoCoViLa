@@ -96,9 +96,22 @@ public class IconEditor extends JFrame {
     float scale = 1.0f; // zoom level
         
     /**
-     * Class constructor [1].
+     * The Class Editor opened from the Scheme Editor, if it was.
      */
-    public IconEditor() {
+    private static IconEditor ofSchemeEditor;
+
+    /**
+     * Whether this Class Editor is the application, rather than a window of
+     * the Scheme Editor.
+     */
+    private final boolean standalone;
+
+    /**
+     * @param standalone true when the Class Editor is the application: closing
+     *            it exits. Otherwise closing hides the window.
+     */
+    private IconEditor( boolean standalone ) {
+        this.standalone = standalone;
         enableEvents( AWTEvent.WINDOW_EVENT_MASK );
         initialize();
         palette = new IconPalette( mListener, this );
@@ -112,7 +125,7 @@ public class IconEditor extends JFrame {
         dbrClassFields = new ClassFieldsTableModel();
 
         setLocationByPlatform( true );
-        setDefaultCloseOperation( WindowConstants.EXIT_ON_CLOSE );
+        setDefaultCloseOperation( standalone ? WindowConstants.EXIT_ON_CLOSE : WindowConstants.HIDE_ON_CLOSE );
 
         addComponentListener( new ComponentResizer( ComponentResizer.CARE_FOR_MINIMUM ) );
 
@@ -240,7 +253,10 @@ public class IconEditor extends JFrame {
 
         menu.addSeparator();
 
-        menuItem = new JMenuItem( Menu.EXIT, KeyEvent.VK_X );
+        menuItem = standalone
+                ? new JMenuItem( Menu.EXIT, KeyEvent.VK_X )
+                : new JMenuItem( Menu.CLOSE, KeyEvent.VK_L );
+        menuItem.setActionCommand( Menu.EXIT );
         menuItem.addActionListener( mListener );
         menu.add( menuItem );
 
@@ -743,9 +759,15 @@ public class IconEditor extends JFrame {
     }
 
     /**
-     * Close application.
+     * Exits the application, or, in the Scheme Editor, hides the window,
+     * which keeps its state for the next time it is opened.
      */
     public void exitApplication() {
+
+        if ( !standalone ) {
+            setVisible( false );
+            return;
+        }
 
         int confirmed = JOptionPane.showConfirmDialog( null, "Exit Application?", Menu.EXIT, JOptionPane.OK_CANCEL_OPTION );
         if ( confirmed == JOptionPane.OK_OPTION ) {
@@ -1659,14 +1681,30 @@ public class IconEditor extends JFrame {
 
         Look.getInstance().initDefaultLnF();
 
-        createAndOpen();
+        create( true ).setVisible( true );
     }
 
-    public static void createAndOpen() {
-        IconEditor window = new IconEditor();
+    /**
+     * Shows the Class Editor of the Scheme Editor, creating it the first time.
+     * There is one: the Class Editor keeps its package and class in static
+     * fields.
+     */
+    public static IconEditor openFromSchemeEditor() {
+        assert SwingUtilities.isEventDispatchThread();
+
+        if ( ofSchemeEditor == null ) {
+            ofSchemeEditor = create( false );
+        }
+        ofSchemeEditor.setVisible( true );
+        ofSchemeEditor.toFront();
+        return ofSchemeEditor;
+    }
+
+    private static IconEditor create( boolean standalone ) {
+        IconEditor window = new IconEditor( standalone );
         window.setTitle( null );
         window.setSize( 775, 600 );
-        window.setVisible( true );
+        return window;
     }
 
     @Override
