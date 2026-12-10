@@ -86,7 +86,7 @@ public class ObjectPopupMenu extends JPopupMenu implements ActionListener {
 
         itemProperties = new JMenuItem( Menu.PROPERTIES, KeyEvent.VK_R );
         itemProperties.addActionListener( this );
-        itemProperties.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_R ) );
+        itemProperties.setAccelerator( Shortcuts.PLATFORM.properties );
         this.add( itemProperties );
 
         itemHLPorts = new JMenuItem( Menu.HLPORTS, KeyEvent.VK_H );

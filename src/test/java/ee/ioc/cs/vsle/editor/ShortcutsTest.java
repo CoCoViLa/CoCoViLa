@@ -56,6 +56,7 @@ public class ShortcutsTest {
         assertEquals( KeyStroke.getKeyStroke( "meta S" ), mac.save );
         assertEquals( KeyStroke.getKeyStroke( "meta W" ), mac.close );
         assertEquals( KeyStroke.getKeyStroke( "meta shift H" ), mac.highlightPorts, "Cmd+H hides the application" );
+        assertEquals( KeyStroke.getKeyStroke( "meta I" ), mac.properties );
         assertEquals( KeyStroke.getKeyStroke( "meta N" ), mac.menu( KeyEvent.VK_N ) );
         assertEquals( KeyStroke.getKeyStroke( "meta shift S" ), mac.menu( KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK ) );
         for ( KeyStroke key : all( mac ) ) {
@@ -76,6 +77,7 @@ public class ShortcutsTest {
         assertEquals( KeyStroke.getKeyStroke( "ctrl S" ), other.save );
         assertEquals( KeyStroke.getKeyStroke( "ctrl W" ), other.close );
         assertEquals( KeyStroke.getKeyStroke( "ctrl H" ), other.highlightPorts );
+        assertEquals( KeyStroke.getKeyStroke( "ctrl I" ), other.properties, "Ctrl+R reloads the scheme" );
         assertEquals( KeyStroke.getKeyStroke( "ctrl N" ), other.menu( KeyEvent.VK_N ) );
         assertEquals( KeyStroke.getKeyStroke( "ctrl shift S" ), other.menu( KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK ) );
     }
@@ -97,6 +99,24 @@ public class ShortcutsTest {
         assertTrue( other.isMenuKeyDown( ctrlMinus ) );
         assertFalse( other.isMenuKeyDown( cmdMinus ) );
         assertFalse( other.isMenuKeyDown( minus ) );
+    }
+
+    /** A canvas command runs once, as its key is pressed, and not on its letter alone. */
+    @Test
+    public void aKeyIsPressedWithExactlyItsModifiers() {
+        JPanel source = new JPanel();
+        KeyStroke clone = KeyStroke.getKeyStroke( "ctrl D" );
+        assertTrue( Shortcuts.is( new KeyEvent( source, KeyEvent.KEY_PRESSED, 0, InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_D,
+                KeyEvent.CHAR_UNDEFINED ), clone ) );
+        assertFalse( Shortcuts.is( new KeyEvent( source, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_D, 'd' ), clone ),
+                "the letter alone" );
+        assertFalse( Shortcuts.is( new KeyEvent( source, KeyEvent.KEY_RELEASED, 0, InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_D,
+                KeyEvent.CHAR_UNDEFINED ), clone ), "released: the key ran as it was pressed" );
+        assertFalse( Shortcuts.is( new KeyEvent( source, KeyEvent.KEY_PRESSED, 0,
+                InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, KeyEvent.VK_D, KeyEvent.CHAR_UNDEFINED ), clone ) );
+        assertTrue( Shortcuts.is( new KeyEvent( source, KeyEvent.KEY_PRESSED, 0,
+                InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, KeyEvent.VK_H, KeyEvent.CHAR_UNDEFINED ),
+                new Shortcuts( true ).highlightPorts ) );
     }
 
     /** Of the code editor's commands; Highlight Ports is in another window. */

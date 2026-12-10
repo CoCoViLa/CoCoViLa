@@ -33,7 +33,20 @@ public class IconKeyOps implements KeyListener {
 	this.editor = editor;
   } // IconKeyOps
 
+  /** Clone, Group, Ungroup and Fixed, on their keys with Cmd (Ctrl). */
   public void keyPressed(KeyEvent e) {
+	if (Shortcuts.is(e, Shortcuts.PLATFORM.menu(KeyEvent.VK_D))) {
+	  editor.cloneObject();
+	} else if (Shortcuts.is(e, Shortcuts.PLATFORM.menu(KeyEvent.VK_G))) {
+	  editor.groupObjects();
+	} else if (Shortcuts.is(e, Shortcuts.PLATFORM.menu(KeyEvent.VK_U))) {
+	  editor.ungroupObjects();
+	} else if (Shortcuts.is(e, Shortcuts.PLATFORM.menu(KeyEvent.VK_X))) {
+	  editor.fixShape();
+	} else {
+	  return;
+	}
+	e.consume();
   } // keyPressed
 
   public void keyTyped(KeyEvent e) {
@@ -43,18 +56,6 @@ public class IconKeyOps implements KeyListener {
 	if(e.getKeyCode()==127) {        // event: delete object(s), key: del
 	  editor.deleteObjects();
 	}
-	else if(e.getKeyCode()==68) {   // event: clone object(s), key: ctrl+d
-	 editor.cloneObject();
-   }
-   else if(e.getKeyCode()==71) { // event: group objects, key: ctrl+g
-	 editor.groupObjects();
-   }
-   else if(e.getKeyCode()==85) { // event: ungroup objects, key: ctrl+u
-	 editor.ungroupObjects();
-   }
-   else if(e.getKeyCode()==88) { // event: fix shape: key: ctrl+x
-	 editor.fixShape();
-   }
    else if(e.getKeyCode()==45 && !Shortcuts.PLATFORM.isMenuKeyDown(e)) { // event: move shape backward, key: minus
 	 if(editor.shapeList.getSelected().size()==1) {
 	   // MOVE OBJECT BACKWARD IN THE LIST
