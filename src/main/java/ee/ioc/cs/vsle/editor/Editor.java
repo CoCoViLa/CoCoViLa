@@ -548,11 +548,11 @@ public class Editor extends JFrame implements ChangeListener {
         menu.setMnemonic( KeyEvent.VK_T );
         _menuBar.add( menu );
         
-        JMenuItem menuItem = new JMenuItem( Menu.EXPERT_TABLE );
+        JMenuItem menuItem = new JMenuItem( Menu.CLASS_EDITOR, KeyEvent.VK_C );
         menuItem.addActionListener( getActionListener() );
         menu.add( menuItem );
 
-        menuItem = new JMenuItem( Menu.CLASS_EDITOR, KeyEvent.VK_C );
+        menuItem = new JMenuItem( Menu.EXPERT_TABLE );
         menuItem.addActionListener( getActionListener() );
         menu.add( menuItem );
 
