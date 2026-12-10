@@ -33,8 +33,6 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.io.File;
@@ -124,7 +122,7 @@ public class CodeEditor {
         FoldParserManager.get().addFoldParserMapping( SYNTAX_STYLE_SPEC_STATEMENTS, new CurlyFoldParser( true, false ) );
     }
 
-    /** Plain text in which Ctrl+/ still comments lines out with "//". */
+    /** Plain text in which Ctrl+/ (Cmd+/ on macOS) still comments lines out with "//". */
     public static final class PlainTokenMaker extends PlainTextTokenMaker {
 
         @Override
@@ -148,11 +146,12 @@ public class CodeEditor {
 
     private final UndoRedoAction undoAction = new UndoRedoAction( true );
     private final UndoRedoAction redoAction = new UndoRedoAction( false );
-    private final Action findAction = new EditorAction( "Find...", KeyEvent.VK_F, this::showFindDialog );
-    private final Action replaceAction = new EditorAction( "Replace...", KeyEvent.VK_H, this::showReplaceDialog );
-    private final Action goToLineAction = new EditorAction( "Go to Line...", KeyEvent.VK_L, this::showGoToLineDialog );
-    private final Action correctIndentationAction = new EditorAction( "Correct Indentation", KeyEvent.VK_F,
-            InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, this::correctIndentation );
+    private final Action findAction = new EditorAction( "Find...", Shortcuts.PLATFORM.find, this::showFindDialog );
+    private final Action replaceAction = new EditorAction( "Replace...", Shortcuts.PLATFORM.replace, this::showReplaceDialog );
+    private final Action goToLineAction = new EditorAction( "Go to Line...", Shortcuts.PLATFORM.goToLine,
+            this::showGoToLineDialog );
+    private final Action correctIndentationAction = new EditorAction( "Correct Indentation",
+            Shortcuts.PLATFORM.correctIndentation, this::correctIndentation );
     private Search search;
 
     private SpecContext context;
@@ -495,8 +494,7 @@ public class CodeEditor {
             // a large icon only: toolbar buttons show it, menu items do not
             putValue( LARGE_ICON_KEY, FileFuncs.getImageIcon( undo ? "images/undo.png" : "images/redo.png", false ) );
             putValue( SHORT_DESCRIPTION, getValue( NAME ) );
-            putValue( ACCELERATOR_KEY, KeyStroke.getKeyStroke( undo ? KeyEvent.VK_Z : KeyEvent.VK_Y,
-                    InputEvent.CTRL_DOWN_MASK ) );
+            putValue( ACCELERATOR_KEY, undo ? Shortcuts.PLATFORM.undo : Shortcuts.PLATFORM.redo );
             setEnabled( false );
         }
 
@@ -521,14 +519,10 @@ public class CodeEditor {
 
         private final Runnable run;
 
-        EditorAction( String name, int key, Runnable run ) {
-            this( name, key, InputEvent.CTRL_DOWN_MASK, run );
-        }
-
-        EditorAction( String name, int key, int modifiers, Runnable run ) {
+        EditorAction( String name, KeyStroke key, Runnable run ) {
             super( name );
             this.run = run;
-            putValue( ACCELERATOR_KEY, KeyStroke.getKeyStroke( key, modifiers ) );
+            putValue( ACCELERATOR_KEY, key );
         }
 
         @Override
