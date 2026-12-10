@@ -1653,6 +1653,7 @@ public class IconEditor extends JFrame {
      * @param args command line arguments
      */
     public static void main( final String[] args ) {
+        AppIcon.install();
         SwingUtilities.invokeLater( new Runnable() {
             @Override
             public void run() {

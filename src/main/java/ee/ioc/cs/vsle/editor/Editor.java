@@ -653,6 +653,8 @@ public class Editor extends JFrame implements ChangeListener {
       
         if(getOsType() == OS.MAC)
           System.setProperty("apple.laf.useScreenMenuBar", "true");
+
+        AppIcon.install();
       
         SwingUtilities.invokeLater( new Runnable() {
             @Override
