@@ -52,6 +52,11 @@ public class SpecTokenMaker extends TokenMakerBase {
     /** Line state: inside a multi-line comment within a specification. */
     static final int INTERNAL_IN_SPEC_COMMENT = -0x5c02;
 
+    /** Whether a line whose last token has this type ends inside a specification. */
+    static boolean isInSpecification( int lastTokenType ) {
+        return lastTokenType == INTERNAL_IN_SPEC || lastTokenType == INTERNAL_IN_SPEC_COMMENT;
+    }
+
     static final String SPEC_START = "/*@";
     static final String SPEC_END = "@*/";
 
