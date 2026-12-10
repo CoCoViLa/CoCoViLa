@@ -51,7 +51,7 @@ public class SpecEditor {
         String path = RuntimeProperties.getLastPath();
         
         path = ( path != null && new File( path ).exists() ) ? path 
-                : RuntimeProperties.getWorkingDirectory();
+                : RuntimeProperties.getWorkFolder();
         
         JFileChooser fc = new JFileChooser( path );
         

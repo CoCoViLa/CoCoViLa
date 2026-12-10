@@ -25,6 +25,8 @@ import java.awt.event.*;
 import java.beans.*;
 import java.io.*;
 import java.lang.reflect.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.List;
 
@@ -39,6 +41,9 @@ public class RuntimeProperties {
 
     private static final Logger logger = LoggerFactory.getLogger( RuntimeProperties.class );
 
+    // before instance, whose defaults use it
+    private static final UserFolders folders = UserFolders.ofThisMachine();
+
     private final static RuntimeProperties instance = new RuntimeProperties();
     
     public final static String SCHEME_DTD = "scheme.dtd";
@@ -46,8 +51,6 @@ public class RuntimeProperties {
     public final static String TABLE_SCHEMA = "table.xsd";
     public final static String SCHEMA_LOC = "http://www.cs.ioc.ee/cocovila/dtd/";
     public final static String PACKAGE_LOCATOR = "package.locator";
-
-    public static final String APP_PROPS_FILE_NAME = "config.xml";
 
     /**
      * Default minimum size for applicaion windows and dialogs
@@ -91,9 +94,6 @@ public class RuntimeProperties {
     private static final String DEFAULT_EDITOR = "defaultEditor";
 
     private static boolean isCleanInstall = false;
-    private static boolean fromWebstart = false;
-    private static String workingDirectory = System.getProperty( "user.dir" ) 
-            + File.separator;
 
     private final Properties defaultProperties;
     private final Properties runtimeProperties;
@@ -102,8 +102,8 @@ public class RuntimeProperties {
 
         defaultProperties = new Properties();
         defaultProperties.put( DOCUMENTATION_URL, "http://www.cs.ioc.ee/~cocovila/" );
-        defaultProperties.put( GENERATED_FILES_DIR, "generated" );
-        defaultProperties.put( COMPILATION_CLASSPATH, "lib/jcommon.jar;lib/jfreechart.jar" );
+        defaultProperties.put( GENERATED_FILES_DIR, folders.generatedFolder( null ).toString() );
+        defaultProperties.put( COMPILATION_CLASSPATH, "" );
         defaultProperties.put( OPEN_PACKAGES, "" );
         defaultProperties.put( DEBUG_INFO, Integer.toString( 0 ) );
         defaultProperties.put( DEFAULT_LNF, "javax.swing.plaf.metal.MetalLookAndFeel" );
@@ -175,34 +175,24 @@ public class RuntimeProperties {
         return getDebugInfo() >= 0;
     }
 
-    public static boolean isFromWebstart() {
-        return fromWebstart;
+    /**
+     * @return the folder for what people open themselves, such as the
+     *         generated programs: {@code ~/CoCoViLa}. It need not exist.
+     */
+    public static String getWorkFolder() {
+        return folders.workFolder().toString();
     }
 
-    public static void setFromWebstart() {
-
-        RuntimeProperties.fromWebstart = true;
-
-        workingDirectory = System.getProperty( "user.home" ) + File.separator 
-                + "CoCoViLa" + File.separator;
-
-        File file = new File( workingDirectory );
-
-        file.mkdirs();
-
-        System.setProperty( "user.dir", workingDirectory );
-        
-        instance.defaultProperties.put( GENERATED_FILES_DIR, workingDirectory + "generated" );
-        instance.defaultProperties.put( COMPILATION_CLASSPATH, "" );
-    }
-
-    public static String getWorkingDirectory() {
-        return workingDirectory;
+    /**
+     * @return the file the settings are saved to
+     */
+    public static String getSettingsFile() {
+        return folders.settingsFile().toString();
     }
 
     public static void init() {
 
-        readProperties( APP_PROPS_FILE_NAME, instance.runtimeProperties );
+        readProperties( instance.runtimeProperties );
 
         // Initialize debug flag first because other initializations could want to use this flag
         setDebugInfo( Integer.parseInt( instance.runtimeProperties.getProperty( DEBUG_INFO ) ) );
@@ -322,7 +312,7 @@ public class RuntimeProperties {
 
         instance.runtimeProperties.setProperty( RECENT_PACKAGES, recentPackagesString );
 
-        writeProperties( APP_PROPS_FILE_NAME, instance.runtimeProperties );
+        writeProperties( instance.runtimeProperties );
         
         logger.info("Configuration saved");
     }
@@ -384,10 +374,11 @@ public class RuntimeProperties {
     }
     
     /**
-     * @param genFileDir the genFileDir to set
+     * @param genFileDir the folder for generated files: absolute, relative to
+     *            the work folder, or blank for the default
      */
     public static void setGenFileDir( String genFileDir ) {
-        instance.genFileDir = genFileDir;
+        instance.genFileDir = folders.generatedFolder( genFileDir ).toString();
     }
 
     /**
@@ -652,48 +643,36 @@ public class RuntimeProperties {
         return instance.runtimeProperties.getProperty( VERSION );
     }
 
-    public static void readProperties( String propFile, Properties props ) {
+    private static void readProperties( Properties props ) {
 
-        String wd = RuntimeProperties.getWorkingDirectory();
+        Path file = folders.settingsToRead();
 
-        File file = new File( wd + propFile );
+        if ( Files.exists( file ) ) {
 
-        if ( file.exists() ) {
-
-            try {
-
-                FileInputStream in = new FileInputStream( file );
-
-                try {
-                    props.loadFromXML( in );    
-                    isCleanInstall = false;
-                    return;
-                } finally {
-                    in.close();
-                }
+            try ( InputStream in = Files.newInputStream( file ) ) {
+                props.loadFromXML( in );
+                isCleanInstall = false;
+                return;
             } catch ( Exception e ) {
-                logger.error( "Error reading configuration properties", e );
+                logger.error( "Error reading configuration properties from " + file, e );
             }
         }
         
         isCleanInstall = true;
     }
 
-    public static void writeProperties( String propFile, Properties props ) {
+    private static void writeProperties( Properties props ) {
 
-        String wd = RuntimeProperties.getWorkingDirectory();
+        Path file = folders.settingsFile();
 
         try {
+            Files.createDirectories( file.getParent() );
 
-            FileOutputStream out = new FileOutputStream( wd + propFile );
-
-            try {
+            try ( OutputStream out = Files.newOutputStream( file ) ) {
                 props.storeToXML( out, null );
-            } finally {
-                out.close();
             }
         } catch ( Exception e ) {
-            logger.error( "Error writing configuration properties", e );
+            logger.error( "Error writing configuration properties to " + file, e );
         }
     }
 

@@ -73,7 +73,7 @@ public class FileFuncs {
 
         public FileSystemStorage(String defaultPath) {
             if (defaultPath == null) {
-                defaultPath = RuntimeProperties.getWorkingDirectory();
+                defaultPath = RuntimeProperties.getWorkFolder();
             }
             setPath( new File(defaultPath) );
         }

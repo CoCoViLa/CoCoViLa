@@ -552,12 +552,6 @@ public class Editor extends JFrame implements ChangeListener {
         menuItem.addActionListener( getActionListener() );
         menu.add( menuItem );
 
-        if(RuntimeProperties.isFromWebstart()) {
-            menuItem = new JMenuItem(Menu.ICON_EDITOR);
-            menuItem.addActionListener(getActionListener());
-            menu.add(menuItem);
-        }
-
         menuItem = new JCheckBoxMenuItem( Menu.SHOW_ALGORITHM, RuntimeProperties.isShowAlgorithm() );
         menuItem.setToolTipText( "If checked, after planning a window with the synthesized algorithm will be shown" );
         menuItem.addActionListener( getActionListener() );
@@ -677,26 +671,25 @@ public class Editor extends JFrame implements ChangeListener {
         // instances combined with PropertyChangeListeners is definitely
         // unsafe in the main thread and has caused real problems.
 
-        checkWebStart( args );
-        
         checkJavaVersion();
 
-        String directory = RuntimeProperties.getWorkingDirectory();
-
-        logger.info( "Working directory: {}", directory );
-
         RuntimeProperties.init();
+
+        logger.info( "Settings: {}", RuntimeProperties.getSettingsFile() );
+        logger.info( "Work folder: {}", RuntimeProperties.getWorkFolder() );
 
         Look.getInstance().initDefaultLnF();
 
         final Editor window = new Editor();
         s_instance = window;
         
-        if ( !RuntimeProperties.isFromWebstart() && args.length > 0 ) {
+        if ( args.length > 0 ) {
 
             if ( args[ 0 ].equals( "-p" ) ) {
 
-                String dir = ( args.length == 3 ) ? directory + args[ 2 ] + File.separator : directory;
+                // relative to the folder it was started in, like the file below
+                File folder = new File( args.length == 3 ? args[ 2 ] : System.getProperty( "user.dir" ) );
+                String dir = folder.getAbsolutePath() + File.separator;
 
                 Synthesizer.parseFromCommandLine( dir, args[ 1 ] );
 
@@ -704,7 +697,7 @@ public class Editor extends JFrame implements ChangeListener {
 
                 logger.info( args[ 0 ] + " read from command line." );
 
-                File file = new File( directory + args[ 0 ] );
+                File file = new File( args[ 0 ] ).getAbsoluteFile();
 
                 if ( file.exists() ) {
                     window.openNewCanvasWithPackage( file );
@@ -768,15 +761,6 @@ public class Editor extends JFrame implements ChangeListener {
                 JOptionPane.showMessageDialog(null, message, "Error", JOptionPane.ERROR_MESSAGE);
             } finally {
                 System.exit( 1 );
-            }
-        }
-    }
-
-    public static void checkWebStart(String[] args) {
-        for ( int i = 0; i < args.length; i++ ) {
-            if ( args[ i ].equals( "-webstart" ) ) {
-                RuntimeProperties.setFromWebstart();
-                break;
             }
         }
     }

@@ -37,7 +37,7 @@ java -cp target/cocovila-1.0-SNAPSHOT.jar ee.ioc.cs.vsle.iconeditor.IconEditor  
 
 You can also run them through Maven: `./mvnw exec:exec -Prun-se` (Scheme Editor) or `-Prun-ce` (Class Editor), after a build.
 
-CoCoViLa writes its settings (`config.xml`) and the synthesized sources (`generated/`) to the current directory.
+CoCoViLa keeps its settings in `~/.cocovila/config.xml` (on Windows `%APPDATA%\CoCoViLa\config.xml`) and writes the synthesized sources to `~/CoCoViLa/generated/`. On its first start it copies the `config.xml` an earlier version left in the current directory, so those settings carry over.
 
 ## Development
 

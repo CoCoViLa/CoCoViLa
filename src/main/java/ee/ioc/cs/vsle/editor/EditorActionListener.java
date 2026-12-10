@@ -204,7 +204,7 @@ public class EditorActionListener implements ActionListener {
                 }
             } else if ( e.getActionCommand().equals( Menu.LOAD ) ) {
                 JFileChooser fc = new JFileChooser( ( RuntimeProperties.getLastPath() != null && new File( RuntimeProperties
-                        .getLastPath() ).exists() ) ? RuntimeProperties.getLastPath() : RuntimeProperties.getWorkingDirectory() );
+                        .getLastPath() ).exists() ) ? RuntimeProperties.getLastPath() : RuntimeProperties.getWorkFolder() );
                 CustomFileFilter synFilter = new CustomFileFilter( CustomFileFilter.EXT.XML );
 
                 fc.setFileFilter( synFilter );
@@ -399,13 +399,6 @@ public class EditorActionListener implements ActionListener {
                 JDialog ess = new ExpertSystemShellWelcomeDialog();
                 ess.setLocationRelativeTo( Editor.getInstance() );
                 ess.setVisible(true);
-            } else if ( e.getActionCommand().equals( Menu.ICON_EDITOR ) ) {
-                SwingUtilities.invokeLater(new Runnable() {
-                    @Override
-                    public void run() {
-                        IconEditor.createAndOpen();
-                    }
-                });
             } else if ( e.getActionCommand().equals( Menu.CLASSPAINTER ) ) {
                 Canvas canvas = Editor.getInstance().getCurrentCanvas();
                 if ( canvas != null ) {

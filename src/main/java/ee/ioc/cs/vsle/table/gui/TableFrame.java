@@ -212,7 +212,7 @@ public class TableFrame extends JFrame {
         
         String path = RuntimeProperties.getEssLastPath();
         
-        return path != null ? path : RuntimeProperties.getWorkingDirectory();
+        return path != null ? path : RuntimeProperties.getWorkFolder();
     }
     
     /**
