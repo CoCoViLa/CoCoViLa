@@ -20,6 +20,7 @@ package ee.ioc.cs.vsle.iconeditor;
  * #L%
  */
 
+import ee.ioc.cs.vsle.editor.Shortcuts;
 import ee.ioc.cs.vsle.graphics.*;
 
 import java.awt.event.*;
@@ -54,7 +55,7 @@ public class IconKeyOps implements KeyListener {
    else if(e.getKeyCode()==88) { // event: fix shape: key: ctrl+x
 	 editor.fixShape();
    }
-   else if(e.getKeyCode()==45 && !e.isControlDown()) { // event: move shape backward, key: minus
+   else if(e.getKeyCode()==45 && !Shortcuts.PLATFORM.isMenuKeyDown(e)) { // event: move shape backward, key: minus
 	 if(editor.shapeList.getSelected().size()==1) {
 	   // MOVE OBJECT BACKWARD IN THE LIST
 	   // NOTE THAT THE LIST IS ITERATED IN REVERSE ORDER WHEN REPAINTED
@@ -64,7 +65,7 @@ public class IconKeyOps implements KeyListener {
 		 editor.repaint();
 	   }
 	 }
-   } else if(e.getKeyCode()==521 && !e.isControlDown()) { // event: move shape forward, key: plus
+   } else if(e.getKeyCode()==521 && !Shortcuts.PLATFORM.isMenuKeyDown(e)) { // event: move shape forward, key: plus
 	 if(editor.shapeList.getSelected().size()==1) {
 	   // MOVE OBJECT FORWARD IN THE LIST
 	   // NOTE THAT THE LIST IS ITERATED IN REVERSE ORDER WHEN REPAINTED
@@ -74,7 +75,7 @@ public class IconKeyOps implements KeyListener {
 		 editor.repaint();
 	   }
 	 }
-   } else if(e.getKeyCode()==521 && e.isControlDown()) { // event: move shape to front, key: ctrl + plus
+   } else if(e.getKeyCode()==521 && Shortcuts.PLATFORM.isMenuKeyDown(e)) { // event: move shape to front, key: Cmd/Ctrl + plus
 	 if(editor.shapeList.getSelected().size()==1) {
 	   // MOVE OBJECT TO THE FRONT IN THE LIST,
 	   // NOTE THAT THE LIST IS ITERATED IN REVERSE ORDER WHEN REPAINTED
@@ -84,7 +85,7 @@ public class IconKeyOps implements KeyListener {
 		 editor.repaint();
 	   }
 	 }
-   } else if(e.getKeyCode()==45 && e.isControlDown()) { // event: move shape to back, key: ctrl + minus
+   } else if(e.getKeyCode()==45 && Shortcuts.PLATFORM.isMenuKeyDown(e)) { // event: move shape to back, key: Cmd/Ctrl + minus
 	 if(editor.shapeList.getSelected().size()==1) {
 	   // MOVE OBJECT TO THE BACK IN THE LIST
 	   // NOTE THAT THE LIST IS ITERATED IN REVERSE ORDER WHEN REPAINTED

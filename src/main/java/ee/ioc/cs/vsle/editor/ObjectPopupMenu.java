@@ -86,12 +86,12 @@ public class ObjectPopupMenu extends JPopupMenu implements ActionListener {
 
         itemProperties = new JMenuItem( Menu.PROPERTIES, KeyEvent.VK_R );
         itemProperties.addActionListener( this );
-        itemProperties.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_R, InputEvent.CTRL_DOWN_MASK ) );
+        itemProperties.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_R ) );
         this.add( itemProperties );
 
         itemHLPorts = new JMenuItem( Menu.HLPORTS, KeyEvent.VK_H );
         itemHLPorts.addActionListener( this );
-        itemHLPorts.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_H, InputEvent.CTRL_DOWN_MASK ) );
+        itemHLPorts.setAccelerator( Shortcuts.PLATFORM.highlightPorts );
         this.add( itemHLPorts );
 
         itemDrawPorts = new JMenuItem( Menu.SHPORTS );
@@ -101,7 +101,7 @@ public class ObjectPopupMenu extends JPopupMenu implements ActionListener {
         if (object != null && object.getClassName() != null) {
             itemViewCode = new JMenuItem( Menu.VIEWCODE );
             itemViewCode.addActionListener( this );
-            itemViewCode.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK ) );
+            itemViewCode.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_V ) );
             this.add( itemViewCode );
         }
 
@@ -151,12 +151,12 @@ public class ObjectPopupMenu extends JPopupMenu implements ActionListener {
 
         itemToFront = new JMenuItem( Menu.TOFRONT, KeyEvent.VK_R );
         itemToFront.addActionListener( this );
-        itemToFront.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_PLUS, InputEvent.CTRL_DOWN_MASK ) );
+        itemToFront.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_PLUS ) );
         submenuOrder.add( itemToFront );
 
         itemToBack = new JMenuItem( Menu.TOBACK, KeyEvent.VK_A );
         itemToBack.addActionListener( this );
-        itemToBack.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_MINUS, InputEvent.CTRL_DOWN_MASK ) );
+        itemToBack.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_MINUS ) );
         submenuOrder.add( itemToBack );
         submenuOrder.setMnemonic( 'O' );
 

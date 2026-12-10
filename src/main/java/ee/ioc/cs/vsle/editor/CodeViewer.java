@@ -28,7 +28,6 @@ import javax.swing.*;
 import javax.swing.text.*;
 
 import ee.ioc.cs.vsle.editor.code.CodeEditor;
-import ee.ioc.cs.vsle.editor.code.Shortcuts;
 import ee.ioc.cs.vsle.editor.code.SpecContext;
 import ee.ioc.cs.vsle.util.*;
 

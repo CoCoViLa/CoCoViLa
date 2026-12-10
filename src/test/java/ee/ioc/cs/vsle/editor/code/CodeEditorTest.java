@@ -42,6 +42,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 
 import ee.ioc.cs.vsle.editor.RuntimeProperties;
+import ee.ioc.cs.vsle.editor.Shortcuts;
 import ee.ioc.cs.vsle.editor.code.CodeEditor.Content;
 
 /**

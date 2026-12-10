@@ -235,7 +235,7 @@ public class IconEditor extends JFrame {
 
         menuItem = new JMenuItem( Menu.PRINT, KeyEvent.VK_P );
         menuItem.addActionListener( mListener );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_P, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_P ) );
         menu.add( menuItem );
 
         menu.addSeparator();
@@ -251,7 +251,7 @@ public class IconEditor extends JFrame {
 
         menuItem = new JMenuItem( Menu.SELECT_ALL, KeyEvent.VK_A );
         menuItem.addActionListener( mListener );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_A, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_A ) );
         menu.add( menuItem );
 
         menuItem = new JMenuItem( Menu.CLEAR_ALL, KeyEvent.VK_C );
@@ -281,7 +281,7 @@ public class IconEditor extends JFrame {
 
         menuItem = new JMenuItem( Menu.SETTINGS, KeyEvent.VK_S );
         menuItem.addActionListener( mListener );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_J, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_J ) );
         menu.add( menuItem );
 
         menu.add( submenu );
