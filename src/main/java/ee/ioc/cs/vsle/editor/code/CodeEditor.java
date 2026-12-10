@@ -78,6 +78,7 @@ import org.fife.ui.rtextarea.SearchResult;
 
 import ee.ioc.cs.vsle.editor.Menu;
 import ee.ioc.cs.vsle.editor.RuntimeProperties;
+import ee.ioc.cs.vsle.editor.Shortcuts;
 import ee.ioc.cs.vsle.util.FileFuncs;
 
 /**

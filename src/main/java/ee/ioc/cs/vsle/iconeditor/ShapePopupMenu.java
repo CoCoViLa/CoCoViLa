@@ -25,6 +25,7 @@ import javax.swing.*;
 import java.awt.*;
 
 import ee.ioc.cs.vsle.editor.Menu;
+import ee.ioc.cs.vsle.editor.Shortcuts;
 
 /**
  * Created by IntelliJ IDEA.
@@ -64,7 +65,7 @@ public class ShapePopupMenu extends JPopupMenu {
 
 		itemClone = new JMenuItem(Menu.CLONE, KeyEvent.VK_C);
 		itemClone.addActionListener(mListener);
-		itemClone.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, KeyEvent.CTRL_DOWN_MASK));
+		itemClone.setAccelerator(Shortcuts.PLATFORM.menu(KeyEvent.VK_D));
 		this.add(itemClone);
 
 		itemDelete = new JMenuItem(Menu.DELETE, KeyEvent.VK_D);
@@ -86,7 +87,7 @@ public class ShapePopupMenu extends JPopupMenu {
 		JCheckBoxMenuItem checkItemFixed = new JCheckBoxMenuItem(Menu.FIXED, isShapeFixed());
 		checkItemFixed.setMnemonic('F');
 		checkItemFixed.addActionListener(mListener);
-		checkItemFixed.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_X, KeyEvent.CTRL_DOWN_MASK));
+		checkItemFixed.setAccelerator(Shortcuts.PLATFORM.menu(KeyEvent.VK_X));
 		this.add(checkItemFixed);
 */
 		itemBackward = new JMenuItem(Menu.BACKWARD, KeyEvent.VK_B);
@@ -101,12 +102,12 @@ public class ShapePopupMenu extends JPopupMenu {
 
 		itemToFront = new JMenuItem(Menu.TOFRONT, KeyEvent.VK_R);
 		itemToFront.addActionListener(mListener);
-		itemToFront.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PLUS, KeyEvent.CTRL_DOWN_MASK));
+		itemToFront.setAccelerator(Shortcuts.PLATFORM.menu(KeyEvent.VK_PLUS));
 		submenuOrder.add(itemToFront);
 
 		itemToBack = new JMenuItem(Menu.TOBACK, KeyEvent.VK_A);
 		itemToBack.addActionListener(mListener);
-		itemToBack.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, KeyEvent.CTRL_DOWN_MASK));
+		itemToBack.setAccelerator(Shortcuts.PLATFORM.menu(KeyEvent.VK_MINUS));
 		submenuOrder.add(itemToBack);
 		submenuOrder.setMnemonic('O');
 

@@ -48,8 +48,8 @@ public class EditorActionListener implements ActionListener {
      */
 
     /**
-     * Undo Action. Invokes the undo() method on the active scheme. By default
-     * this action is bound to CTRL-z keys.
+     * Undo Action. Invokes the undo() method on the active scheme. It is bound
+     * to the undo key of the system (see {@link Shortcuts}).
      */
     static class UndoAction extends AbstractAction {
 
@@ -57,7 +57,7 @@ public class EditorActionListener implements ActionListener {
 
         public UndoAction() {
             putValue( Action.NAME, Menu.UNDO );
-            putValue( Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke( KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK ) );
+            putValue( Action.ACCELERATOR_KEY, Shortcuts.PLATFORM.undo );
             setEnabled( false );
         }
 
@@ -89,7 +89,7 @@ public class EditorActionListener implements ActionListener {
 
         public RedoAction() {
             putValue( Action.NAME, Menu.REDO );
-            putValue( Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke( KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK ) );
+            putValue( Action.ACCELERATOR_KEY, Shortcuts.PLATFORM.redo );
             setEnabled( false );
         }
 
@@ -139,8 +139,7 @@ public class EditorActionListener implements ActionListener {
         public CloneAction() {
             putValue(Action.NAME, Menu.CLONE);
             putValue(Action.MNEMONIC_KEY, Integer.valueOf(KeyEvent.VK_C));
-            putValue(Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(
-                    KeyEvent.VK_D, InputEvent.CTRL_DOWN_MASK));
+            putValue(Action.ACCELERATOR_KEY, Shortcuts.PLATFORM.menu(KeyEvent.VK_D));
         }
 
         @Override

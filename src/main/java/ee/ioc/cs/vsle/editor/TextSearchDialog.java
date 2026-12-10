@@ -22,7 +22,6 @@ package ee.ioc.cs.vsle.editor;
 
 import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -35,7 +34,6 @@ import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JRootPane;
-import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -87,7 +85,7 @@ public class TextSearchDialog extends SearchDialogBase {
 
     /**
      * Attaches a text search window to the specified frame.
-     * The search function is bound to Ctrl+F shortcut key
+     * The search function is bound to the find key of the system (see {@link Shortcuts})
      * and the corresponding action name is ACTION_FIND.
      * The arguments cannot be null.
      * @param frame the frame the search function is attached to, should
@@ -99,8 +97,7 @@ public class TextSearchDialog extends SearchDialogBase {
 
         InputMap im = rp.getInputMap(
                 JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
-        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK),
-                ACTION_FIND);
+        im.put(Shortcuts.PLATFORM.find, ACTION_FIND);
 
         rp.getActionMap().put(ACTION_FIND, new AbstractAction() {
             public void actionPerformed(ActionEvent e) {

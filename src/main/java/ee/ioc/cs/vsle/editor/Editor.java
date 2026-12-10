@@ -117,8 +117,7 @@ public class Editor extends JFrame implements ChangeListener {
 
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0),
                 DeleteAction.class );
-        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_D, InputEvent.CTRL_DOWN_MASK),
-                CloneAction.class);
+        im.put(Shortcuts.PLATFORM.menu(KeyEvent.VK_D), CloneAction.class);
     }
 
     /**
@@ -136,25 +135,25 @@ public class Editor extends JFrame implements ChangeListener {
         menu.setMnemonic( KeyEvent.VK_F );
         menuItem = new JMenuItem( Menu.NEW_SCHEME, KeyEvent.VK_N );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_N, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_N ) );
         menu.add( menuItem );
         menu.addSeparator();
         menuItem = new JMenuItem( Menu.LOAD_SCHEME, KeyEvent.VK_O );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_O, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.open );
         menu.add( menuItem );
         menuItem = new JMenuItem( Menu.RELOAD_SCHEME, KeyEvent.VK_R );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_R, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_R ) );
         menu.add( menuItem );
         menu.addSeparator();
         menuItem = new JMenuItem( Menu.SAVE_SCHEME, KeyEvent.VK_S );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_S, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.save );
         menu.add( menuItem );
         menuItem = new JMenuItem( Menu.SAVE_SCHEME_AS );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_S, ActionEvent.CTRL_MASK | ActionEvent.SHIFT_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK ) );
         menu.add( menuItem );
         menu.addSeparator();
         menuItem = new JMenuItem( Menu.DELETE_SCHEME, KeyEvent.VK_D );
@@ -173,7 +172,7 @@ public class Editor extends JFrame implements ChangeListener {
         menu.addSeparator();
         menuItem = new JMenuItem( Menu.PRINT, KeyEvent.VK_P );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_P, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_P ) );
         menu.add( menuItem );
         menu.addSeparator();
         menuItem = new JMenuItem( Menu.EXIT, KeyEvent.VK_X );
@@ -189,12 +188,12 @@ public class Editor extends JFrame implements ChangeListener {
 
         menuItem = new JMenuItem(Menu.SCHEME_FIND, KeyEvent.VK_F);
         menuItem.addActionListener(getActionListener());
-        menuItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, ActionEvent.CTRL_MASK));
+        menuItem.setAccelerator(Shortcuts.PLATFORM.find);
         menu.add(menuItem);
 
         menuItem = new JMenuItem( Menu.SELECT_ALL, KeyEvent.VK_A );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_A, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_A ) );
         menu.add( menuItem );
         menuItem = new JMenuItem( Menu.CLEAR_ALL, KeyEvent.VK_C );
         menuItem.addActionListener( getActionListener() );
@@ -380,7 +379,7 @@ public class Editor extends JFrame implements ChangeListener {
 
         menuItem = new JMenuItem( Menu.SETTINGS, KeyEvent.VK_S );
         menuItem.addActionListener( getActionListener() );
-        menuItem.setAccelerator( KeyStroke.getKeyStroke( KeyEvent.VK_J, ActionEvent.CTRL_MASK ) );
+        menuItem.setAccelerator( Shortcuts.PLATFORM.menu( KeyEvent.VK_J ) );
         menu.add( menuItem );
 
         menuItem = new JMenuItem( Menu.FONTS );
