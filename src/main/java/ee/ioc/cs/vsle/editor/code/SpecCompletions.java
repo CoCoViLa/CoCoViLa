@@ -119,6 +119,57 @@ public final class SpecCompletions {
      * in the specification, starts nothing.
      */
     public static boolean isInSpecification( String text, int offset, CodeEditor.Content content ) {
+        Ending ending = readTo( text, offset, content );
+        return ending.state == SpecTokenMaker.INTERNAL_IN_SPEC && ending.isInCode();
+    }
+
+    /**
+     * Whether {@code offset} is in Java code: outside the specification blocks, and not inside
+     * a comment, a string or a text block. Statements have no Java code.
+     */
+    public static boolean isInJavaCode( String text, int offset, CodeEditor.Content content ) {
+        if ( content == CodeEditor.Content.SPEC_STATEMENTS ) {
+            return false;
+        }
+        Ending ending = readTo( text, offset, content );
+        // any other state is a construct that runs past the offset: a specification, a
+        // multi-line comment, a text block
+        return ending.state == TokenTypes.NULL && ending.isInCode();
+    }
+
+    /** How the text up to an offset ends, as the editor highlights it. */
+    private static final class Ending {
+
+        /** The state the text is left in, as at the end of a line. */
+        final int state;
+        /** The type of the last token before the offset on its line, or {@link TokenTypes#NULL} for none. */
+        final int lastType;
+        /** The text of that token. */
+        final String lastText;
+
+        Ending( int state, int lastType, String lastText ) {
+            this.state = state;
+            this.lastType = lastType;
+            this.lastText = lastText;
+        }
+
+        /** Whether the offset is in code, given its state: not in a comment or string that runs to it. */
+        boolean isInCode() {
+            switch ( lastType ) {
+            case TokenTypes.COMMENT_EOL:
+            case TokenTypes.ERROR_STRING_DOUBLE: // a string with no closing quote, in Java code
+            case TokenTypes.ERROR_CHAR:
+                return false;
+            case TokenTypes.LITERAL_STRING_DOUBLE_QUOTE:
+            case TokenTypes.LITERAL_CHAR:
+                return isClosed( lastText );
+            default:
+                return true;
+            }
+        }
+    }
+
+    private static Ending readTo( String text, int offset, CodeEditor.Content content ) {
         SpecTokenMaker tokenMaker = content == CodeEditor.Content.SPEC_STATEMENTS ? new SpecTokenMaker.Statements()
                 : new SpecTokenMaker();
         char[] chars = text.toCharArray();
@@ -130,7 +181,7 @@ public final class SpecCompletions {
             start = end + 1;
         }
         // read the caret's line as if it ended at the caret: the last token then tells whether
-        // the caret is in specification code, or in a comment or string that runs to it
+        // the caret is in code, or in a comment or string that runs to it
         Token last = null;
         int endState = TokenTypes.NULL;
         for ( Token t = tokenMaker.getTokenList( new Segment( chars, lineStart, offset - lineStart ), state, lineStart );
@@ -140,21 +191,8 @@ public final class SpecCompletions {
             }
             endState = t.getType();
         }
-        if ( endState != SpecTokenMaker.INTERNAL_IN_SPEC ) {
-            return false;
-        }
-        if ( last == null ) {
-            return true;
-        }
-        switch ( last.getType() ) {
-        case TokenTypes.COMMENT_EOL:
-            return false;
-        case TokenTypes.LITERAL_STRING_DOUBLE_QUOTE:
-        case TokenTypes.LITERAL_CHAR:
-            return isClosed( last.getLexeme() );
-        default:
-            return true;
-        }
+        return last == null ? new Ending( endState, TokenTypes.NULL, "" )
+                : new Ending( endState, last.getType(), last.getLexeme() );
     }
 
     /** Whether a string or character literal has its closing quote, as the token maker reads it. */

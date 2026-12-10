@@ -43,7 +43,6 @@ import javax.swing.text.JTextComponent;
 
 import org.fife.ui.autocomplete.AutoCompletion;
 import org.fife.ui.autocomplete.Completion;
-import org.fife.ui.autocomplete.CompletionCellRenderer;
 import org.fife.ui.autocomplete.CompletionProvider;
 import org.fife.ui.autocomplete.Util;
 
@@ -56,7 +55,7 @@ import org.fife.ui.autocomplete.Util;
  * AutoComplete keeps its popup to itself, so it is found among the windows the editor's
  * window owns, by the provider of what it lists, and fitted each time it is refreshed.
  */
-final class FittedAutoCompletion extends AutoCompletion {
+class FittedAutoCompletion extends AutoCompletion {
 
     /** The most rows shown without scrolling. */
     static final int MAX_ROWS = 10;
@@ -86,7 +85,7 @@ final class FittedAutoCompletion extends AutoCompletion {
     @Override
     protected int refreshPopupWindow() {
         JTextComponent text = getTextComponent();
-        if ( text != null && getCompletionProvider().getListCellRenderer() instanceof CompletionCellRenderer renderer ) {
+        if ( text != null && getListCellRenderer() instanceof CompletionRenderer renderer ) {
             renderer.setDisplayFont( text.getFont() );
         }
         boolean wasVisible = isPopupVisible();
@@ -110,13 +109,20 @@ final class FittedAutoCompletion extends AutoCompletion {
             if ( window instanceof JWindow && window.isVisible() ) {
                 JList<?> list = listOf( scrollPaneOf( (JWindow) window ) );
                 ListModel<?> model = list == null ? null : list.getModel();
-                if ( model != null && model.getSize() > 0 && model.getElementAt( 0 ) instanceof Completion
-                        && ( (Completion) model.getElementAt( 0 ) ).getProvider() == getCompletionProvider() ) {
+                if ( model != null && model.getSize() > 0 && model.getElementAt( 0 ) instanceof Completion first
+                        && isOwn( first ) ) {
                     return (JWindow) window;
                 }
             }
         }
         return null;
+    }
+
+    /** Whether the completion is from this completion's provider: its own, or one it passes on. */
+    private boolean isOwn( Completion completion ) {
+        CompletionProvider provider = getCompletionProvider();
+        return completion.getProvider() == provider
+                || provider instanceof CodeCompletionProvider code && code.provides( completion );
     }
 
     private static JScrollPane scrollPaneOf( JWindow window ) {

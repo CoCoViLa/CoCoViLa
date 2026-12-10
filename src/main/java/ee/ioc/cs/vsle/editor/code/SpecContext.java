@@ -171,6 +171,11 @@ public final class SpecContext {
         }
     }
 
+    /** The directory of the package, where its classes and libraries are. */
+    File getDir() {
+        return dir;
+    }
+
     /** The source file of a class, or null if the package has none. */
     public File getSourceFile( String className ) {
         if ( className == null || className.isEmpty() || !className.matches( "[\\p{L}_$][\\p{L}\\p{N}_$]*" ) ) {

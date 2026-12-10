@@ -37,18 +37,16 @@ import java.util.function.LongSupplier;
 import javax.swing.text.JTextComponent;
 
 import org.fife.ui.autocomplete.AbstractCompletion;
-import org.fife.ui.autocomplete.AutoCompletion;
 import org.fife.ui.autocomplete.BasicCompletion;
 import org.fife.ui.autocomplete.Completion;
-import org.fife.ui.autocomplete.CompletionCellRenderer;
 import org.fife.ui.autocomplete.DefaultCompletionProvider;
 import org.fife.ui.autocomplete.VariableCompletion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Offers {@link SpecCompletions} in a popup: on Ctrl+Space, and by itself after a dot in
- * specification text.
+ * Offers {@link SpecCompletions} in a popup, through {@link CodeCompletionProvider}: on
+ * Ctrl+Space, and by itself after a dot in specification text.
  * <p>
  * The popup asks for the completions on the event dispatch thread, again on every key typed
  * while it is open. Finding them can take a large specification a few hundred milliseconds
@@ -94,19 +92,7 @@ final class SpecCompletionProvider extends DefaultCompletionProvider {
         this.context = context;
         this.finder = finder;
         setAutoActivationRules( false, "." );
-        // shows "name : type" for variables and "name - kind" for the rest
-        setListCellRenderer( new CompletionCellRenderer() );
-    }
-
-    static AutoCompletion install( JTextComponent textArea, CodeEditor.Content content, SpecContext context ) {
-        SpecCompletionProvider provider = new SpecCompletionProvider( content, context );
-        AutoCompletion completion = new FittedAutoCompletion( provider );
-        provider.setPopupVisible( completion::isPopupVisible );
-        completion.setAutoActivationEnabled( true );
-        completion.setAutoActivationDelay( 300 );
-        completion.setParameterAssistanceEnabled( false );
-        completion.install( textArea );
-        return completion;
+        // no renderer of its own: the popup's, CompletionRenderer, draws the rows
     }
 
     @Override
