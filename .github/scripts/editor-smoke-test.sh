@@ -11,11 +11,12 @@ main_class=$2
 title=$3
 timeout_s=${4:-60}
 
-# The editors write config.xml and generated/ into the working directory.
+# The editors write their settings and generated programs under the home
+# folder (~/.cocovila, ~/CoCoViLa): give them a temporary one.
 workdir=$(mktemp -d)
 cd "$workdir"
 
-java -cp "$jar" "$main_class" > editor.log 2>&1 &
+java -Duser.home="$workdir" -cp "$jar" "$main_class" > editor.log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 
