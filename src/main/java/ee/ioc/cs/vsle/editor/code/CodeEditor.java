@@ -71,6 +71,7 @@ import org.fife.ui.rsyntaxtextarea.folding.FoldParserManager;
 import org.fife.ui.rsyntaxtextarea.modes.PlainTextTokenMaker;
 import org.fife.ui.rsyntaxtextarea.parser.ParserNotice;
 import org.fife.ui.rtextarea.Gutter;
+import org.fife.ui.rtextarea.RTextAreaUI;
 import org.fife.ui.rtextarea.RTextScrollPane;
 import org.fife.ui.rtextarea.SearchContext;
 import org.fife.ui.rtextarea.SearchEngine;
@@ -170,7 +171,12 @@ public class CodeEditor {
      */
     public CodeEditor( Content content, SpecContext context ) {
         this.content = content;
-        textArea = new RSyntaxTextArea( 25, 80 );
+        textArea = new RSyntaxTextArea( 25, 80 ) {
+            @Override
+            protected RTextAreaUI createRTextAreaUI() {
+                return new SpecTextAreaUI( this );
+            }
+        };
         boolean highlight = RuntimeProperties.isSyntaxHighlightingOn();
         if ( highlight ) {
             textArea.setSyntaxEditingStyle( content.syntaxStyle );
