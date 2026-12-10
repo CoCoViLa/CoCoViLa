@@ -40,8 +40,16 @@ jobs:
       - name: Build and test
         run: ./mvnw -B verify -Dcocovila.packages="$RUNNER_TEMP/packages"
 
+      # Now and then a runner's package index lacks a package ("has no
+      # installation candidate"); a fresh update after a pause usually has it.
       - name: Install a virtual X display
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils && exit 0
+            echo "::warning::Installing the X display failed (attempt $attempt of 3)"
+            sleep 20
+          done
+          exit 1
 
       - name: Start the editors
         run: |
