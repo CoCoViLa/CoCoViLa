@@ -52,4 +52,37 @@ public class SchemeSynthesisTest {
         assertEquals(12, program.get("mul.product"));
         assertEquals(120, program.get("scale.out"));
     }
+
+    private static File literals(String name) throws URISyntaxException {
+        return new File(SchemeSynthesisTest.class.getResource("/packages/literals/" + name).toURI());
+    }
+
+    /*
+     * The fixture package (src/test/resources/packages/literals) gives float,
+     * float[] and long fields defaults written without a suffix, as in
+     * DemoPackages/Dif ("1.0" for a float), and the schemes leave them so or
+     * set them likewise. Java reads 1.5 as a double and 10000000000 as an
+     * out-of-range int, so the values must get their type's suffix in the
+     * generated program.
+     */
+
+    @Test
+    public void floatAndLongDefaultsFromThePackageAreUsed() throws Throwable {
+        SynthesizedProgram program = SynthesizedProgram
+                .fromScheme(literals("literals.xml"), literals("defaults.syn"), false)
+                .run();
+
+        // 2 * 1.5 * (0.5 + 0.25) + 10000000000
+        assertEquals(10000000002.25, program.get("mixer.out"));
+    }
+
+    @Test
+    public void floatAndLongValuesFromTheSchemeAreUsed() throws Throwable {
+        SynthesizedProgram program = SynthesizedProgram
+                .fromScheme(literals("literals.xml"), literals("values.syn"), false)
+                .run();
+
+        // 2 * 3.0 * (1.0 + 0.5) + 20000000000
+        assertEquals(20000000009.0, program.get("mixer.out"));
+    }
 }

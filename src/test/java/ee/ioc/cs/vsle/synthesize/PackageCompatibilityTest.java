@@ -61,14 +61,6 @@ public class PackageCompatibilityTest {
      */
     private static final String[][] KNOWN_ISSUES = {
         { "DemoPackages/_unmaintained/", "package is unmaintained" },
-        { "DemoPackages/Dif/ex2.syn", "float field value is generated as a double literal" },
-        { "DemoPackages/Dif/example.syn", "float field value is generated as a double literal" },
-        { "DemoPackages/Dif/ode1.syn", "float field value is generated as a double literal" },
-        { "DemoPackages/Dif/ode2_cos.syn", "float field value is generated as a double literal" },
-        { "DemoPackages/Dif/ode2_cos_rk2.syn", "float field value is generated as a double literal" },
-        { "DemoPackages/Dif/ode2_cos_rk4.syn", "float field value is generated as a double literal" },
-        { "DemoPackages/Dif/oscillator.syn", "float field value is generated as a double literal" },
-        { "DemoPackages/Dif/predator-prey_euler.syn", "float field value is generated as a double literal" },
         { "DemoPackages/Kripke/44.syn", "planning takes longer than the timeout" },
         { "DemoPackages/Kripke/8.syn", "planning takes longer than the timeout" },
         { "DemoPackages/Kripke/bitree3.syn", "planning takes longer than the timeout" },

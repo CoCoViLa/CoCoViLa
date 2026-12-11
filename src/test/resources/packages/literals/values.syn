@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE scheme SYSTEM "scheme.dtd">
+<scheme package="Literals">
+<object name="mixer" type="Mixer" static="false">
+<properties x="50" y="50" xsize="1.0" ysize="1.0" strict="false"/>
+<fields>
+<field name="in" type="double" value="2"/>
+<field name="gain" type="float" value="3.0"/>
+<field name="weights" type="float[]" value="1.0%%0.5"/>
+<field name="offset" type="long" value="20000000000"/>
+<field name="out" type="double" nature="goal"/>
+</fields>
+</object>
+</scheme>

@@ -22,6 +22,7 @@ package ee.ioc.cs.vsle.editor;
 
 import java.io.*;
 import java.util.*;
+import java.util.regex.Pattern;
 
 import ee.ioc.cs.vsle.factoryStorage.*;
 import ee.ioc.cs.vsle.synthesize.*;
@@ -40,6 +41,15 @@ public class SpecGenerator implements ISpecGenerator {
 	private static final String OFFSET1 = CodeGenerator.OT_TAB;
 	private static final String OFFSET2 = OFFSET1 + OFFSET1;
 	private static final String OFFSET3 = OFFSET2 + OFFSET1;
+
+	private static final Pattern DECIMAL = Pattern.compile( "[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?" );
+	private static final Pattern INTEGER = Pattern.compile( "[+-]?\\d+" );
+	/**
+	 * An integer with a leading zero is octal, and the suffix would change its
+	 * value: 010 is 8 but 010F is 10, and 037777777777 is -1 but
+	 * 037777777777L is 4294967295.
+	 */
+	private static final Pattern OCTAL = Pattern.compile( "[+-]?0\\d+" );
 	
 	private SpecGenerator() {
 		// use the factory to get instances
@@ -123,9 +133,9 @@ public class SpecGenerator implements ISpecGenerator {
 						String[] split = field.getValue().split( TypeUtil.ARRAY_TOKEN );
 						for (int k = 0; k < split.length; k++) {
 							if (k == 0) {
-								s.append(split[k]);
+								s.append(literal(field.arrayType(), split[k]));
 							} else
-								s.append(", " ).append( split[k]);
+								s.append(", " ).append( literal(field.arrayType(), split[k]));
 						}
 						s.append("};\n");
 						
@@ -140,7 +150,7 @@ public class SpecGenerator implements ISpecGenerator {
 						}
 						s.append("};\n");
 					} else {
-						s.append(field.getValue() ).append( ";\n");
+						s.append(literal(field.getType(), field.getValue()) ).append( ";\n");
 					}
 				}
 			}
@@ -255,6 +265,29 @@ public class SpecGenerator implements ISpecGenerator {
 		s.append( OFFSET1 ).append("}@*/\n}\n");
 		
 		return s.toString();
+	}
+
+	/**
+	 * Writes a field value as a literal of the field's type. Package
+	 * descriptors and scheme files may write a float or long number without
+	 * its suffix, which Java reads as a double (1.5) or an int (10000000000),
+	 * so such a decimal number gets the suffix. Any other value, octal
+	 * integers included, is written as it is.
+	 * @param type the type of the field, or of the array's elements
+	 * @param value the value as written
+	 * @return the value to write into the specification
+	 */
+	static String literal(String type, String value) {
+		String number = value.strip();
+		if (type.equals(TYPE_FLOAT) && DECIMAL.matcher(number).matches()
+				&& !OCTAL.matcher(number).matches()) {
+			return number + "F";
+		}
+		if (type.equals(TYPE_LONG) && INTEGER.matcher(number).matches()
+				&& !OCTAL.matcher(number).matches()) {
+			return number + "L";
+		}
+		return value;
 	}
 
 	/**
