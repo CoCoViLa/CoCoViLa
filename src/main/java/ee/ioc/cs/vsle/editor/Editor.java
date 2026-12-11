@@ -436,6 +436,20 @@ public class Editor extends JFrame implements ChangeListener {
     }
 
     /**
+     * Makes Quit in the macOS application menu (Cmd+Q) and in the Dock exit
+     * like File > Exit, which asks first and saves the settings. Without a
+     * handler the application ends at once, and the settings are not saved.
+     */
+    private static void quitThroughExit( Editor window ) {
+        if ( Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported( Desktop.Action.APP_QUIT_HANDLER ) ) {
+            Desktop.getDesktop().setQuitHandler( ( event, response ) -> {
+                response.cancelQuit();
+                SwingUtilities.invokeLater( window::exitApplication );
+            } );
+        }
+    }
+
+    /**
      * Close application.
      */
     public void exitApplication() {
@@ -689,6 +703,7 @@ public class Editor extends JFrame implements ChangeListener {
 
         final Editor window = new Editor();
         s_instance = window;
+        quitThroughExit( window );
         
         if ( args.length > 0 ) {
 
