@@ -379,6 +379,8 @@ public class EditorActionListener implements ActionListener {
                     Editor.getInstance().showInfoDialog( "Missing information", "No documentation URL defined in properties." );
                 }
 
+            } else if ( e.getActionCommand().equals( Menu.DEMO_PACKAGES ) ) {
+                DemoPackagesDialog.open( Editor.getInstance() );
             } else if ( e.getActionCommand().equals( Menu.SETTINGS ) ) {
                 Editor.getInstance().openOptionsDialog();
             } else if ( e.getActionCommand().equals( Menu.FONTS ) ) {
