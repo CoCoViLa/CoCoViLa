@@ -926,7 +926,7 @@ public class RuntimeProperties {
     }
 
     /**
-     * @return the isCleanInstall
+     * @return true when no settings were read at startup, as on the first start
      */
     public static boolean isCleanInstall() {
         return isCleanInstall;

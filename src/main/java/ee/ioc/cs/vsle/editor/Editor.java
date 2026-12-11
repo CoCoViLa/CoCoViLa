@@ -404,6 +404,9 @@ public class Editor extends JFrame implements ChangeListener {
         menuItem = new JMenuItem( Menu.DOCS, KeyEvent.VK_D );
         menuItem.addActionListener( getActionListener() );
         menu.add( menuItem );
+        menuItem = new JMenuItem( Menu.DEMO_PACKAGES, KeyEvent.VK_P );
+        menuItem.addActionListener( getActionListener() );
+        menu.add( menuItem );
     }
 
     /**
@@ -747,6 +750,11 @@ public class Editor extends JFrame implements ChangeListener {
         /* ******************** Init Factories ******************** */
         SpecGenerator.init();
         XMLSpecGenerator.init();
+
+        if ( RuntimeProperties.isCleanInstall() && !( args.length > 0 && args[ 0 ].equals( "-p" ) ) ) {
+            // after the window has its place
+            SwingUtilities.invokeLater( () -> DemoPackagesDialog.offer( window ) );
+        }
     }
 
     /*
