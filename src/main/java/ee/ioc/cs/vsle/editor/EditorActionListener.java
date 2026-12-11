@@ -272,14 +272,19 @@ public class EditorActionListener implements ActionListener {
             } else if ( e.getActionCommand().equals( Menu.EXIT ) ) {
                 Editor.getInstance().exitApplication();
             } else if ( e.getActionCommand().equals( Menu.GRID ) ) {
-                if ( Editor.getInstance().getCurrentCanvas() != null ) {
-                    Editor.getInstance().getCurrentCanvas().setGridVisible(
-                            !Editor.getInstance().getCurrentCanvas().isGridVisible());
+                // also the setting, for new tabs and the next start
+                boolean show = ( (JCheckBoxMenuItem) e.getSource() ).isSelected();
+                RuntimeProperties.setShowGrid( show );
+                Canvas canvas = currentCanvas();
+                if ( canvas != null ) {
+                    canvas.setGridVisible( show );
                 }
             } else if ( e.getActionCommand().equals( Menu.CONTROL_PANEL ) ) {
-                if ( Editor.getInstance().getCurrentCanvas() != null ) {
-                    Editor.getInstance().getCurrentCanvas().setCtrlPanelVisible(
-                            !Editor.getInstance().getCurrentCanvas().isCtrlPanelVisible());
+                boolean show = ( (JCheckBoxMenuItem) e.getSource() ).isSelected();
+                RuntimeProperties.setShowControls( show );
+                Canvas canvas = currentCanvas();
+                if ( canvas != null ) {
+                    canvas.setCtrlPanelVisible( show );
                 }
             } else if ( e.getActionCommand().equals( Menu.SHOW_PORTS ) ) {
                 if ( Editor.getInstance().getCurrentCanvas() != null ) {
@@ -430,6 +435,14 @@ public class EditorActionListener implements ActionListener {
                 }
             }
 //        }
+    }
+
+    /**
+     * @return the canvas of the selected tab, or null without one
+     */
+    private static Canvas currentCanvas() {
+        Editor editor = Editor.getInstance();
+        return editor == null ? null : editor.getCurrentCanvas();
     }
 
     /**
