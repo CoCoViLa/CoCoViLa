@@ -98,6 +98,7 @@ class Problem {
 
 	void addRelWithSubtask(Rel rel) {
 		relWithSubtasks.add(rel);
+		currentContext.setHasSubtasks();
 	}
 
     void addSubtask(SubtaskRel rel) {

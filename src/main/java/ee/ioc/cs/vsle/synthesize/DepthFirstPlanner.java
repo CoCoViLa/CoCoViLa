@@ -230,7 +230,7 @@ public class DepthFirstPlanner implements IPlanner {
                                     relOutputs.clear();
                                     unfoldVarsToSet( rel.getOutputs(), relOutputs );
                                     newVars.addAll( relOutputs );
-                                    context.getFoundVars().addAll( relOutputs );
+                                    context.addComputedVars( relOutputs, context.getDependencies( rel.getInputs() ) );
                                 }
                                 algorithm.addRel( rel );
                                 if ( isLinearLoggingOn() )
@@ -357,8 +357,6 @@ public class DepthFirstPlanner implements IPlanner {
 
         Set<Rel> relsWithSubtasksCopy = new LinkedHashSet<Rel>( relsWithSubtasks );
 
-        Set<Rel> relsWithSubtasksToRemove = new LinkedHashSet<Rel>();
-        
         boolean firstMLB = true;
         
         // start building Maximal Linear Branch (MLB)
@@ -569,7 +567,7 @@ public class DepthFirstPlanner implements IPlanner {
                     unfoldVarsToSet( subtaskRel.getOutputs(), newVars );
                     
                     context.getKnownVars().addAll( newVars );
-                    context.getFoundVars().addAll( newVars );
+                    context.addComputedVars( newVars, context.getDependencies( getVarsReadBy( result ) ) );
 
                     subtaskRelIterator.remove();
 
@@ -579,11 +577,6 @@ public class DepthFirstPlanner implements IPlanner {
                         logger.debug(p(depth) + "Updating the problem graph and continuing building new MLB");
                     }
 
-                    //this is used for incremental dfs
-                    if( depth == 0 ) {
-                        relsWithSubtasksToRemove.add( subtaskRel );
-                    }
-                    
                     continue MLB;
 
                 }
@@ -602,11 +595,6 @@ public class DepthFirstPlanner implements IPlanner {
             break MLB;
         }
         
-        //incremental dfs, remove solved subtasks
-        if( depth == 0 ) {
-            relsWithSubtasks.removeAll( relsWithSubtasksToRemove );
-        }
-        
         return false;
     }
 
@@ -616,12 +604,44 @@ public class DepthFirstPlanner implements IPlanner {
         // [x->y] assume x is known
         Set<Var> allSubtaskInputs = new LinkedHashSet<Var>();
         unfoldVarsToSet( subtask.getInputs(), allSubtaskInputs );
-        newContext.getKnownVars().addAll( allSubtaskInputs );
-        newContext.getFoundVars().addAll( allSubtaskInputs );
+        newContext.enterSubtask( allSubtaskInputs );
         Set<Var> goals = new LinkedHashSet<Var>();
         unfoldVarsToSet( subtask.getOutputs(), goals );
         newContext.addGoals( goals );
         return newContext;
+    }
+
+    /**
+     * @return the variables whose values a step of an algorithm takes from the
+     *         context of the step, the bodies of its subtasks included
+     */
+    private static Set<Var> getVarsReadBy( PlanningResult step ) {
+        Set<Var> read = new LinkedHashSet<Var>();
+        Rel rel = step.getRel();
+        unfoldVarsToSet( rel.getInputs(), read );
+        for ( SubtaskRel subtask : rel.getSubtasks() ) {
+            if ( subtask.isIndependent() ) {
+                continue;
+            }
+            Set<Var> computedInBody = new HashSet<Var>();
+            unfoldVarsToSet( subtask.getInputs(), computedInBody );
+            for ( PlanningResult bodyStep : step.getSubtaskAlgorithm( subtask ) ) {
+                addIfNotIn( computedInBody, getVarsReadBy( bodyStep ), read );
+                unfoldVarsToSet( bodyStep.getRel().getOutputs(), computedInBody );
+            }
+            Set<Var> outputs = new LinkedHashSet<Var>();
+            unfoldVarsToSet( subtask.getOutputs(), outputs );
+            addIfNotIn( computedInBody, outputs, read );
+        }
+        return read;
+    }
+
+    private static void addIfNotIn( Set<Var> excluded, Set<Var> from, Set<Var> to ) {
+        for ( Var var : from ) {
+            if ( !excluded.contains( var ) ) {
+                to.add( var );
+            }
+        }
     }
 
     private static volatile int s_maxDepth = 2;// 0..2, i.e. 3

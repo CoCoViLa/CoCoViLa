@@ -38,6 +38,24 @@ public class PlanningContext {
     private Map<Rel, Set<Var>> availableRelsWithUnknownInputs = new LinkedHashMap<Rel, Set<Var>>();
     private Set<Var> allGoals = new LinkedHashSet<Var>();
     private Set<Var> remainingGoals = new LinkedHashSet<Var>();
+    /** All relations of the problem, shared by all copies of the context */
+    private Set<Rel> allRels = new HashSet<Rel>();
+    /**
+     * The variables, by their numbers, that the value of a found variable depends on.
+     * A found variable that is not here depends only on itself. Only problems with
+     * subtasks need this.
+     */
+    private Map<Var, BitSet> dependencies = new HashMap<Var, BitSet>();
+    /**
+     * Numbers of variables, shared by all copies of the context. The numbers that
+     * variables have themselves keep growing with each new problem.
+     */
+    private Map<Var, Integer> varNumbers = new HashMap<Var, Integer>();
+    private boolean hasSubtasks;
+    
+    void setHasSubtasks() {
+        hasSubtasks = true;
+    }
     
     boolean isRelReadyToUse(Rel rel) {
         return availableRelsWithUnknownInputs.get( rel ).size() == 0;
@@ -62,6 +80,113 @@ public class PlanningContext {
     
     void removeRel(Rel rel) {
         availableRelsWithUnknownInputs.remove( rel );
+    }
+    
+    /**
+     * Adds variables computed from values that have the given dependencies
+     * 
+     * @param vars outputs of a relation, with the elements of aliases
+     * @param deps see {@link #getDependencies(Collection)}
+     */
+    void addComputedVars( Collection<Var> vars, BitSet deps ) {
+        if ( !hasSubtasks ) {
+            foundVars.addAll( vars );
+            return;
+        }
+        for ( Var var : vars ) {
+            BitSet varDeps = new BitSet();
+            varDeps.set( numberOf( var ) );
+            varDeps.or( deps );
+            
+            if ( !foundVars.add( var ) ) {
+                if ( deps.get( numberOf( var ) ) ) {
+                    // The new value is computed from the old one, so it cannot be computed
+                    // again in a subtask: the first value counts
+                    continue;
+                }
+                // the plan may end up with either of the values
+                addDependencies( var, varDeps );
+            }
+            dependencies.put( var, varDeps );
+        }
+    }
+    
+    /**
+     * @return numbers of the variables that the values of the given found variables depend on
+     */
+    BitSet getDependencies( Collection<Var> vars ) {
+        BitSet deps = new BitSet();
+        if ( !hasSubtasks ) {
+            return deps;
+        }
+        // an alias has no value of its own, only its elements have
+        Set<Var> unfolded = new LinkedHashSet<Var>();
+        CodeGenerator.unfoldVarsToSet( vars, unfolded );
+        for ( Var var : unfolded ) {
+            addDependencies( var, deps );
+        }
+        return deps;
+    }
+    
+    private void addDependencies( Var var, BitSet deps ) {
+        BitSet varDeps = dependencies.get( var );
+        if ( varDeps != null ) {
+            deps.or( varDeps );
+        } else {
+            deps.set( numberOf( var ) );
+        }
+    }
+    
+    private boolean dependsOn( Var var, BitSet numbers ) {
+        if ( var.getField().isAlias() ) {
+            return getDependencies( Collections.singleton( var ) ).intersects( numbers );
+        }
+        BitSet varDeps = dependencies.get( var );
+        return varDeps != null ? varDeps.intersects( numbers ) : numbers.get( numberOf( var ) );
+    }
+    
+    private int numberOf( Var var ) {
+        Integer number = varNumbers.get( var );
+        if ( number == null ) {
+            number = varNumbers.size();
+            varNumbers.put( var, number );
+        }
+        return number;
+    }
+    
+    /**
+     * Makes the inputs of a subtask known. They get new values each time the subtask
+     * is called, so the values that depend on their values outside become unknown,
+     * and the relations that can compute them again become available.
+     * 
+     * @param inputs inputs of the subtask, with the elements of aliases
+     */
+    void enterSubtask( Set<Var> inputs ) {
+        BitSet inputNumbers = new BitSet();
+        for ( Var input : inputs ) {
+            inputNumbers.set( numberOf( input ) );
+        }
+        
+        Set<Var> changed = new LinkedHashSet<Var>( inputs );
+        for ( Var var : foundVars ) {
+            if ( dependsOn( var, inputNumbers ) ) {
+                changed.add( var );
+            }
+        }
+        
+        for ( Var var : changed ) {
+            foundVars.remove( var );
+            knownVars.remove( var );
+            dependencies.remove( var );
+            for ( Rel rel : var.getRels() ) {
+                if ( allRels.contains( rel ) ) {
+                    addUnknownInputs( rel, Collections.singleton( var ) );
+                }
+            }
+        }
+        
+        knownVars.addAll( inputs );
+        foundVars.addAll( inputs );
     }
     
     /**
@@ -112,6 +237,10 @@ public class PlanningContext {
             newContext.availableRelsWithUnknownInputs.put( rel, 
                     new LinkedHashSet<Var>( availableRelsWithUnknownInputs.get( rel ) ) );
         }
+        newContext.allRels = allRels;
+        newContext.dependencies.putAll( dependencies );
+        newContext.varNumbers = varNumbers;
+        newContext.hasSubtasks = hasSubtasks;
         return newContext;
     }
     
@@ -120,6 +249,7 @@ public class PlanningContext {
         if( (unknownInputs = availableRelsWithUnknownInputs.get( rel )) == null) {
             unknownInputs = new LinkedHashSet<Var>();
             availableRelsWithUnknownInputs.put( rel, unknownInputs );
+            allRels.add( rel );
         }
         
         return unknownInputs;

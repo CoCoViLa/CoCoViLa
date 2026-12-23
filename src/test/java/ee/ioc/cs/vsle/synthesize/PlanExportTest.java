@@ -56,7 +56,7 @@ public class PlanExportTest {
                 x -> y {sq};
                 [x -> y] -> r {at10};""");
 
-        // The body is empty: it uses the value of y computed outside (issue #144).
+        // The body computes y again; its value outside is for another x (issue #144).
         assertEquals("""
                 {"name":"test",
                 "problems":[
@@ -76,8 +76,7 @@ public class PlanExportTest {
                 "missed":[],
                 "plan":[
                 {"relation":0,"bodies":[]},
-                {"relation":1,"bodies":[]},
-                {"relation":2,"bodies":[[]]}
+                {"relation":2,"bodies":[[{"relation":1,"bodies":[]}]]}
                 ]}
                 ]}
                 """, export("Sq s; s.x = 3; -> s.r;", false));
