@@ -1,0 +1,35 @@
+name: Retry release
+run-name: Retry release run ${{ github.event.workflow_run.id }}
+
+# GitHub is often short of Apple silicon machines and cancels a job that got
+# none in 15 minutes, which stops the release. This reruns such jobs until
+# they get through. It starts by itself when a release run fails. To stop it,
+# cancel the release run.
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+
+concurrency:
+  group: retry-release-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    name: Rerun jobs that got no machine
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    # the most GitHub allows; that is about 20 attempts
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rerun until the release is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: .github/scripts/retry-release.sh "$RUN"
