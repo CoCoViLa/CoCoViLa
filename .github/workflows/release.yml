@@ -1,18 +1,21 @@
-name: Installers
+name: Release
 
-# Builds the installers for Linux, macOS and Windows, installs each one and
-# opens a scheme with it. A pushed tag of three numbers (v1.0.0, v1.0.1, ...)
-# publishes them as a release.
+# To make a release: Actions, Release, Run workflow, and give its version.
+# This builds the installers for Linux, macOS and Windows, installs each one
+# and opens a scheme with it. When all of that worked, it makes the tag and
+# the release with the installers attached.
 
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the release, three numbers such as 1.0.0
+        required: true
   pull_request:
     paths:
       - 'src/main/packaging/**'
       - '.github/workflows/release.yml'
       - '.github/scripts/installer-smoke-test.*'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,19 +29,28 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Builds that are not releases are only for trying out.
-      - name: Take the version from the tag
+      # A pull request only tries the installers out.
+      - name: Check the version
         id: version
+        env:
+          VERSION: ${{ inputs.version || '1.0.0' }}
         run: |
-          version=1.0.0
-          if [[ $GITHUB_REF == refs/tags/v* ]]; then
-            version=${GITHUB_REF_NAME#v}
-          fi
-          if ! [[ $version =~ ^[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::The tag must be v and three numbers, the first not 0, e.g. v1.0.0"
+          number='(0|[1-9][0-9]*)'
+          if ! [[ $VERSION =~ ^[1-9][0-9]*\.$number\.$number$ ]]; then
+            echo "::error::The version must be three numbers, the first not 0, such as 1.0.0"
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            if [[ $GITHUB_REF != refs/heads/master ]]; then
+              echo "::error::Releases are made from master"
+              exit 1
+            fi
+            if [[ -n $(git ls-remote --tags origin "refs/tags/$VERSION") ]]; then
+              echo "::error::There is a release or tag $VERSION already"
+              exit 1
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
         with:
@@ -115,7 +127,10 @@ jobs:
           hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" target/installers/*.dmg
           cp -R "$RUNNER_TEMP/dmg/CoCoViLa.app" /Applications/
           hdiutil detach "$RUNNER_TEMP/dmg"
-          codesign --verify --deep --strict --verbose=2 /Applications/CoCoViLa.app || true
+          # Finder does this for an app that is dragged there
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+            -f /Applications/CoCoViLa.app
+          codesign --verify --deep --strict --verbose=2 /Applications/CoCoViLa.app
           .github/scripts/installer-smoke-test.sh src/test/resources/packages/calc/pipeline.syn
 
       - name: Install it and open a scheme (Windows)
@@ -125,8 +140,8 @@ jobs:
 
   release:
     name: Publish the release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: installer
+    if: github.event_name == 'workflow_dispatch'
+    needs: [jar, installer]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -137,15 +152,10 @@ jobs:
           path: installers
           merge-multiple: true
 
-      # A release made by hand on GitHub creates its tag, which starts this
-      # run too: the installers are added to that release.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null; then
-            gh release upload "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" \
-              --title "CoCoViLa ${GITHUB_REF_NAME#v}" --generate-notes
-          fi
+          VERSION: ${{ needs.jar.outputs.version }}
+        run: >
+          gh release create "$VERSION" installers/* --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA" --title "CoCoViLa $VERSION" --generate-notes

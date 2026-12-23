@@ -3,7 +3,7 @@
 # Java 17 runtime inside: .deb on Linux, .dmg on macOS, .msi on Windows (in
 # Git Bash). The installers are not signed.
 #
-# usage: package.sh <version>     e.g. package.sh 1.2.0
+# usage: package.sh <version>     e.g. package.sh 1.0.0
 #
 # Run "mvnw package" first. Needs JDK 17 as JAVA_HOME or on the PATH, on
 # Linux also fakeroot and binutils, and on Windows WiX 3. The installer goes
@@ -11,8 +11,9 @@
 set -euo pipefail
 
 version=$1
-if ! [[ $version =~ ^[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]; then
-  echo "The version must be three numbers, the first not 0: $version" >&2
+number='(0|[1-9][0-9]*)'
+if ! [[ $version =~ ^[1-9][0-9]*\.$number\.$number$ ]]; then
+  echo "The version must be three numbers, the first not 0 (macOS): $version" >&2
   exit 2
 fi
 
@@ -26,8 +27,10 @@ if [[ $java_version != 17* ]]; then
   exit 2
 fi
 
-input=$(mktemp -d "${TMPDIR:-target}/package-XXXXXX")
-trap 'rm -rf "${input:?}"' EXIT
+work=$(mktemp -d "${TMPDIR:-target}/package-XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+input=$work/input
+mkdir "$input" "$work/built"
 cp target/cocovila-1.0-SNAPSHOT.jar "$input/cocovila.jar"
 cp LICENSE.txt "$input/"
 
@@ -51,10 +54,9 @@ options=(
   --main-class ee.ioc.cs.vsle.editor.Editor
   --add-modules "$modules"
   --file-associations "$packaging/scheme.properties"
-  --dest target/installers
+  --dest "$work/built"
 )
 
-mkdir -p target/installers
 case $(uname -s) in
   Linux)
     system=linux type=deb
@@ -87,7 +89,7 @@ esac
 
 "${bin}jpackage" --type "$type" "${options[@]}"
 
-built=$(find target/installers -maxdepth 1 -iname "cocovila[-_]$version*.$type" | head -1)
+mkdir -p target/installers
 result="target/installers/CoCoViLa-$version-$system-$arch.$type"
-[[ $built == "$result" ]] || mv "$built" "$result"
+mv "$work"/built/*."$type" "$result"
 echo "$result"
