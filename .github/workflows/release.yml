@@ -1,4 +1,5 @@
 name: Release
+run-name: Release ${{ inputs.version }}
 
 # To make a release: Actions, Release, Run workflow, and give its version.
 # This builds the installers for Linux, macOS and Windows, installs each one
