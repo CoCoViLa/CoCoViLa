@@ -417,6 +417,9 @@ public class Editor extends JFrame implements ChangeListener {
         menuItem = new JMenuItem( Menu.DEMO_PACKAGES, KeyEvent.VK_P );
         menuItem.addActionListener( getActionListener() );
         menu.add( menuItem );
+        menuItem = new JMenuItem( Menu.UPDATES, KeyEvent.VK_U );
+        menuItem.addActionListener( getActionListener() );
+        menu.add( menuItem );
     }
 
     /**
@@ -467,42 +470,69 @@ public class Editor extends JFrame implements ChangeListener {
         switch ( confirmed ) {
         case JOptionPane.OK_OPTION:
 
-            SwingUtilities.invokeLater( new Runnable() {
-                @Override
-                public void run() {
-
-                    try {
-                        saveSession();
-                    } catch ( IOException | RuntimeException e ) {
-                        logger.error( "Cannot keep the open tabs", e );
-                        if ( !exitWithoutSession( e ) ) {
-                            return;
-                        }
-                    }
-
-                    int state = getExtendedState();
-
-                    if ( ( state & MAXIMIZED_BOTH ) == MAXIMIZED_BOTH ) {
-                        // need to remember window's size in normal mode...looks
-                        // ugly,
-                        // any other ideas how to get normal size while staying
-                        // maximized?
-                        setExtendedState( NORMAL );
-                    }
-
-                    RuntimeProperties.setSchemeEditorWindowProps( getBounds(), state );
-
-                    RuntimeProperties.save();
-
-                    stateSaved.set( true );
-                    System.exit( 0 );
-                }
-            } );
+            SwingUtilities.invokeLater( () -> saveAndExit( null ) );
 
             break;
         case JOptionPane.CANCEL_OPTION:
             break;
         }
+    }
+
+    /**
+     * Quits, as File > Exit does, and opens the installer of a newer version.
+     * It asks only when unsaved changes would be lost.
+     */
+    void quitAndInstall( Path installer ) {
+        if ( session == null && getCanvases().stream().anyMatch( Editor::hasUnsavedChanges )
+                && JOptionPane.showConfirmDialog( this, exitQuestion(), Menu.EXIT,
+                        JOptionPane.OK_CANCEL_OPTION ) != JOptionPane.OK_OPTION ) {
+            return;
+        }
+        saveAndExit( Updates.openCommand( installer ).orElseThrow() );
+    }
+
+    /**
+     * @param command run just before exiting, or null; if it cannot be run,
+     *            the application goes on
+     */
+    private void saveAndExit( List<String> command ) {
+        try {
+            saveSession();
+        } catch ( IOException | RuntimeException e ) {
+            logger.error( "Cannot keep the open tabs", e );
+            if ( !exitWithoutSession( e ) ) {
+                return;
+            }
+        }
+
+        if ( command != null ) {
+            try {
+                new ProcessBuilder( command )
+                        .redirectOutput( ProcessBuilder.Redirect.DISCARD )
+                        .redirectError( ProcessBuilder.Redirect.DISCARD )
+                        .start();
+            } catch ( IOException e ) {
+                logger.error( "Cannot run {}", command, e );
+                JOptionPane.showMessageDialog( this, "The installer cannot be opened:\n" + e.getMessage(),
+                        Menu.UPDATES, JOptionPane.ERROR_MESSAGE );
+                return;
+            }
+        }
+
+        int state = getExtendedState();
+
+        if ( ( state & MAXIMIZED_BOTH ) == MAXIMIZED_BOTH ) {
+            // need to remember window's size in normal mode...looks ugly,
+            // any other ideas how to get normal size while staying maximized?
+            setExtendedState( NORMAL );
+        }
+
+        RuntimeProperties.setSchemeEditorWindowProps( getBounds(), state );
+
+        RuntimeProperties.save();
+
+        stateSaved.set( true );
+        System.exit( 0 );
     }
 
     /**
@@ -1065,6 +1095,8 @@ public class Editor extends JFrame implements ChangeListener {
                     DemoPackagesDialog.offer( window );
                 }
             } );
+        } else if ( !commandLine ) {
+            SwingUtilities.invokeLater( () -> UpdateDialog.checkDaily( window ) );
         }
     }
 
