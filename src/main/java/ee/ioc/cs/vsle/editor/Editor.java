@@ -923,10 +923,11 @@ public class Editor extends JFrame implements ChangeListener {
      */
     private static void openFilesFromFinder( Editor window ) {
         if ( Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported( Desktop.Action.APP_OPEN_FILE ) ) {
-            Desktop.getDesktop().setOpenFileHandler( event -> SwingUtilities.invokeLater( () -> {
+            // called on the event thread
+            Desktop.getDesktop().setOpenFileHandler( event -> {
                 event.getFiles().forEach( window::openFile );
                 window.toFront();
-            } ) );
+            } );
         }
     }
 
@@ -1057,9 +1058,13 @@ public class Editor extends JFrame implements ChangeListener {
             SwingUtilities.invokeLater( () -> window.tellNotOpened( notOpened ) );
         }
 
-        if ( RuntimeProperties.isCleanInstall() && args.length == 0 ) {
-            // after the window has its place
-            SwingUtilities.invokeLater( () -> DemoPackagesDialog.offer( window ) );
+        if ( RuntimeProperties.isCleanInstall() && !commandLine ) {
+            // after the window has its place, and a file from Finder is open
+            SwingUtilities.invokeLater( () -> {
+                if ( window.getCanvases().isEmpty() ) {
+                    DemoPackagesDialog.offer( window );
+                }
+            } );
         }
     }
 
