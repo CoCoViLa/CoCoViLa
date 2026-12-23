@@ -69,7 +69,7 @@ On a first start without earlier settings, the Scheme Editor offers to download 
     eclipse-temurin:17-jdk ./mvnw -B clean package
   ```
 
-- To make a release, run the [Release workflow](https://github.com/CoCoViLa/CoCoViLa/actions/workflows/release.yml) on GitHub with its version, three numbers such as `1.0.0`. It builds the installers, tries each one out, and then makes the tag and the release with the installers attached. `src/main/packaging/package.sh <version>` builds the installer for the system it runs on.
+- To make a release, run the [Release workflow](https://github.com/CoCoViLa/CoCoViLa/actions/workflows/release.yml) on GitHub with its version, three numbers such as `1.0.0`. It builds the installers, tries each one out, and then makes the release with the installers attached. `src/main/packaging/package.sh <version>` builds the installer for the system it runs on.
 
 ## License
 
