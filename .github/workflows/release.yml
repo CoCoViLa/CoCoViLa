@@ -3,8 +3,13 @@ run-name: Release ${{ inputs.version }}
 
 # To make a release: Actions, Release, Run workflow, and give its version.
 # This builds the installers for Linux, macOS and Windows, installs each one
-# and opens a scheme with it. When all of that worked, it makes the tag and
-# the release with the installers attached.
+# and opens a scheme with it. When all of that worked, it makes the release
+# with the installers attached.
+#
+# The tag comes first: GitHub does not let a workflow tag a commit whose
+# workflow files differ from master's, and a merge may change those while
+# this runs. A tag without a release is from a run that did not succeed, and
+# the next run for that version moves it.
 
 on:
   workflow_dispatch:
@@ -16,18 +21,24 @@ on:
 permissions:
   contents: read
 
-jobs:
-  jar:
-    name: Build and test the jar
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v7
+# one run at a time for a version, as each may move its tag
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
 
-      - name: Check the version
-        id: version
+jobs:
+  tag:
+    name: Tag the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Check the version and tag it
+        id: tag
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
           number='(0|[1-9][0-9]*)'
@@ -39,11 +50,26 @@ jobs:
             echo "::error::Releases are made from master"
             exit 1
           fi
-          if [[ -n $(git ls-remote --tags origin "refs/tags/$VERSION") ]]; then
-            echo "::error::There is a release or tag $VERSION already"
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF -- "$VERSION" <<< "$releases"; then
+            echo "::error::There is a release $VERSION already"
             exit 1
           fi
+          refs=repos/$GITHUB_REPOSITORY/git
+          tags=$(gh api "$refs/matching-refs/tags/$VERSION" --jq '.[].ref')
+          if grep -qxF -- "refs/tags/$VERSION" <<< "$tags"; then
+            gh api -X PATCH "$refs/refs/tags/$VERSION" -f sha="$GITHUB_SHA" -F force=true --silent
+          else
+            gh api -X POST "$refs/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" --silent
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  jar:
+    name: Build and test the jar
+    needs: tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v6
         with:
@@ -62,7 +88,7 @@ jobs:
 
   installer:
     name: Installer (${{ matrix.name }})
-    needs: jar
+    needs: [tag, jar]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -78,7 +104,7 @@ jobs:
       run:
         shell: bash
     env:
-      VERSION: ${{ needs.jar.outputs.version }}
+      VERSION: ${{ needs.tag.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -133,7 +159,7 @@ jobs:
 
   release:
     name: Publish the release
-    needs: [jar, installer]
+    needs: [tag, installer]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -147,9 +173,14 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.jar.outputs.version }}
+          VERSION: ${{ needs.tag.outputs.version }}
         # CoCoViLa compares an update with SHA256SUMS before it opens it
         run: |
+          tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq .object.sha)
+          if [[ $tagged != "$GITHUB_SHA" ]]; then
+            echo "::error::Another run has moved the tag $VERSION, so these installers are not its"
+            exit 1
+          fi
           (cd installers && sha256sum -- * > ../SHA256SUMS)
           gh release create "$VERSION" installers/* SHA256SUMS --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "CoCoViLa $VERSION" --generate-notes
+            --verify-tag --title "CoCoViLa $VERSION" --generate-notes
