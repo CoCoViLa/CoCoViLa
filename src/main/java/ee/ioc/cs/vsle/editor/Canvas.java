@@ -77,6 +77,8 @@ public class Canvas extends JPanel implements ISchemeContainer {
     private boolean drawPorts = true;
     private boolean showObjectNames = false;
     private String lastScheme;
+    /** The scheme as last loaded or saved; null when that is not known. */
+    private byte[] savedScheme;
     private FontChangeEvent.Listener fontListener = new FontChangeEvent.Listener() {
 
         @Override
@@ -1135,7 +1137,50 @@ public class Canvas extends JPanel implements ISchemeContainer {
         
         setStatusBarText( "Loaded scheme: " + loader.getSchemePath() );
         setLastScheme( loader.getSchemePath() );
+        savedScheme = getSchemeXml();
         return true;
+    }
+
+    /**
+     * Loads the copy of a scheme that had unsaved changes when the editor was
+     * last closed. The changes stay unsaved.
+     *
+     * @param copy the copy
+     * @param schemeFile the file the scheme itself is saved in, or null
+     */
+    boolean restoreUnsaved( File copy, String schemeFile ) {
+        if ( !loadScheme( copy ) ) {
+            return false;
+        }
+        setLastScheme( schemeFile );
+        savedScheme = null;
+        setStatusBarText( "Restored unsaved changes"
+                + ( schemeFile == null ? "" : " to: " + schemeFile ) );
+        return true;
+    }
+
+    /**
+     * @return the scheme as it would be saved now
+     */
+    byte[] getSchemeXml() {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        scheme.save( out );
+        return out.toByteArray();
+    }
+
+    /**
+     * Compares the scheme with what was last loaded or saved, as not every
+     * change (e.g. of a property) is an undoable edit.
+     *
+     * @return true if the scheme would be lost, in part or whole, without
+     *         saving it
+     */
+    boolean hasUnsavedChanges() {
+        if ( getLastScheme() == null ) {
+            String spec = scheme.getSpecText();
+            return !scheme.getObjectList().isEmpty() || spec != null && !spec.isBlank();
+        }
+        return savedScheme == null || !Arrays.equals( savedScheme, getSchemeXml() );
     }
 
     public void newScheme() {
@@ -1167,6 +1212,7 @@ public class Canvas extends JPanel implements ISchemeContainer {
         if(scheme.saveToFile( file )) {
             setStatusBarText( "Scheme saved to: " + file.getName() );
             setLastScheme( file.getAbsolutePath() );
+            savedScheme = getSchemeXml();
         }
     }
 

@@ -152,6 +152,13 @@ public abstract class PaletteBase implements ActionListener {
     protected abstract ActionListener getZoomListener();
 
     /**
+     * @return the zoom level shown first in the zoom level selection control
+     */
+    protected float getInitialZoom() {
+        return RuntimeProperties.getZoomFactor();
+    }
+
+    /**
      * Returns an action listener that is attached to buttons created with
      * createButton().
      * @return button action listener
@@ -181,7 +188,7 @@ public abstract class PaletteBase implements ActionListener {
         zoomPanel.setLayout(new BoxLayout(zoomPanel, BoxLayout.LINE_AXIS));
         zoomPanel.setOpaque(false);
 
-        JComboBox zoom = getZoomComboBox(RuntimeProperties.getZoomFactor());
+        JComboBox zoom = getZoomComboBox(getInitialZoom());
         zoom.addActionListener(getZoomListener());
         // No need to set size as get*Size methods are overriden
         zoomPanel.add(zoom);
