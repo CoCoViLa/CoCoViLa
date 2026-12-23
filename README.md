@@ -13,6 +13,18 @@ Homepage and documentation: http://cocovila.github.io/
 - **Scheme Editor**: used to draw schemes and to synthesize, compile and run programs from them.
 - **Class Editor**: used to design component icons and ports, and to edit package descriptors.
 
+## Install
+
+Download the installer for your system from the [latest release](https://github.com/CoCoViLa/CoCoViLa/releases/latest). It includes Java, so nothing else is needed. Scheme files (`.syn`) then open with a double click; keep a scheme in its package's folder, or open the package first.
+
+The installers are not signed yet, so the system warns about them:
+
+- **Windows** (`.msi`): choose **More info → Run anyway**.
+- **macOS** (`.dmg`; `arm64` is for Apple silicon, `x64` for Intel): drag CoCoViLa to Applications and open it. When macOS refuses, go to **System Settings → Privacy & Security** and choose **Open Anyway**. If it says that the app is damaged, run `xattr -dr com.apple.quarantine /Applications/CoCoViLa.app` in Terminal.
+- **Linux** (`.deb`, for Debian 12, Ubuntu 22.04 and newer): `sudo apt install ./CoCoViLa-<version>-linux-x64.deb`.
+
+The rest of this page is about building CoCoViLa from its sources.
+
 ## Requirements
 
 JDK 17 or newer. Maven isn't needed; the repository includes the Maven wrapper (`mvnw`).
@@ -54,6 +66,8 @@ On a first start without earlier settings, the Scheme Editor offers to download 
     -v ~/.m2-docker:/m2home -e HOME=/m2home -e MAVEN_OPTS=-Duser.home=/m2home \
     eclipse-temurin:17-jdk ./mvnw -B clean package
   ```
+
+- To make a release, push a tag of three numbers, such as `v1.0.0`. The workflow `release.yml` builds the installers, tries each one out and publishes them. `src/main/packaging/package.sh <version>` builds the installer for the system it runs on.
 
 ## License
 

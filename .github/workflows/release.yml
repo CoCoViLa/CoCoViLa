@@ -1,0 +1,151 @@
+name: Installers
+
+# Builds the installers for Linux, macOS and Windows, installs each one and
+# opens a scheme with it. A pushed tag of three numbers (v1.0.0, v1.0.1, ...)
+# publishes them as a release.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'src/main/packaging/**'
+      - '.github/workflows/release.yml'
+      - '.github/scripts/installer-smoke-test.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  jar:
+    name: Build and test the jar
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Builds that are not releases are only for trying out.
+      - name: Take the version from the tag
+        id: version
+        run: |
+          version=1.0.0
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            version=${GITHUB_REF_NAME#v}
+          fi
+          if ! [[ $version =~ ^[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must be v and three numbers, the first not 0, e.g. v1.0.0"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build and test
+        run: ./mvnw -B package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jar
+          path: target/cocovila-1.0-SNAPSHOT.jar
+          if-no-files-found: error
+
+  installer:
+    name: Installer (${{ matrix.name }})
+    needs: jar
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the oldest one: the installer needs the C library of the system
+          # it was built on, or a newer one
+          - { name: Linux, os: ubuntu-22.04 }
+          - { name: macOS Apple silicon, os: macos-latest }
+          - { name: macOS Intel, os: macos-15-intel }
+          - { name: Windows, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.jar.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: jar
+          path: target
+
+      - name: Install what packaging and the check need
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fakeroot binutils xvfb xdg-utils libglib2.0-bin shared-mime-info desktop-file-utils
+
+      - name: Build the installer
+        run: src/main/packaging/package.sh "$VERSION"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.os }}
+          path: target/installers/*
+          if-no-files-found: error
+
+      - name: Install it and open a scheme (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo mkdir -p /usr/share/desktop-directories
+          sudo apt-get install -y ./target/installers/*.deb
+          xvfb-run -a .github/scripts/installer-smoke-test.sh src/test/resources/packages/calc/pipeline.syn
+
+      - name: Install it and open a scheme (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" target/installers/*.dmg
+          cp -R "$RUNNER_TEMP/dmg/CoCoViLa.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          codesign --verify --deep --strict --verbose=2 /Applications/CoCoViLa.app || true
+          .github/scripts/installer-smoke-test.sh src/test/resources/packages/calc/pipeline.syn
+
+      - name: Install it and open a scheme (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .github/scripts/installer-smoke-test.ps1 src/test/resources/packages/calc/pipeline.syn
+
+  release:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+
+      # A release made by hand on GitHub creates its tag, which starts this
+      # run too: the installers are added to that release.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null; then
+            gh release upload "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" \
+              --title "CoCoViLa ${GITHUB_REF_NAME#v}" --generate-notes
+          fi

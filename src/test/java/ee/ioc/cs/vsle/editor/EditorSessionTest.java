@@ -25,11 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -291,6 +293,34 @@ class EditorSessionTest {
 
             restart();
             assertEquals( 1, editor.tabbedPane.getTabCount() );
+        } );
+    }
+
+    @Test
+    void aSchemeFileOpensWithThePackageBesideIt() throws Exception {
+        onEventThread( () -> {
+            editor.showScheme( schemeFile );
+            assertEquals( 2, editor.getCurrentCanvas().getObjectList().size() );
+            assertEquals( packageFile.getPath(), editor.getCurrentCanvas().getPackage().getPath() );
+
+            openTab();
+            editor.showScheme( schemeFile );
+            assertEquals( 2, editor.tabbedPane.getTabCount() );
+            assertEquals( schemeFile.getPath(), editor.getCurrentCanvas().getLastScheme() );
+        } );
+    }
+
+    @Test
+    void aSchemeFileAwayFromItsPackageNeedsThePackageOpen() throws Exception {
+        File away = temp.resolve( "away.syn" ).toFile();
+        Files.copy( schemeFile.toPath(), away.toPath() );
+        onEventThread( () -> {
+            assertThrows( IOException.class, () -> editor.showScheme( away ) );
+            assertNull( editor.getCurrentCanvas() );
+
+            openTab();
+            editor.showScheme( away );
+            assertEquals( away.getPath(), editor.getCurrentCanvas().getLastScheme() );
         } );
     }
 
