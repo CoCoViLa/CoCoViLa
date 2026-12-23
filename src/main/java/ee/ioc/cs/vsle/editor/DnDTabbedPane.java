@@ -40,6 +40,7 @@ public class DnDTabbedPane extends JTabbedPane {
 
     private GlassPane glass;
     private int dragTabIdx = -1;
+    private final java.util.List<OuterFrame> detached = new java.util.ArrayList<>();
     
     private final DragSourceListener dragSourceListener = new DragSourceAdapter() {
 
@@ -52,18 +53,7 @@ public class DnDTabbedPane extends JTabbedPane {
                     robot.keyPress(KeyEvent.VK_ESCAPE);
                     robot.keyRelease(KeyEvent.VK_ESCAPE); 
                     
-                    OuterFrame frame = new OuterFrame();
-                    
-                    frame.tab = DnDTabbedPane.this.getTabComponentAt( dragTabIdx );
-                    frame.comp = DnDTabbedPane.this.getComponentAt( dragTabIdx );
-                    frame.tabTitle = DnDTabbedPane.this.getTitleAt( dragTabIdx );
-                    frame.icon = DnDTabbedPane.this.getIconAt( dragTabIdx );
-                    frame.tip = DnDTabbedPane.this.getToolTipTextAt( dragTabIdx );
-                    DnDTabbedPane.this.removeTabAt( dragTabIdx );
-                    frame.setTitle( frame.tabTitle );
-                    frame.getContentPane().add( frame.comp );
-                    frame.setSize(frame.comp.getSize());
-                    frame.validate();
+                    JFrame frame = detach( dragTabIdx );
                     frame.setLocation( location.x - frame.getSize().width/2, location.y-5 );
                     frame.setVisible( true );
                     
@@ -210,6 +200,47 @@ public class DnDTabbedPane extends JTabbedPane {
     }
 
     /**
+     * @return the contents of the tabs dragged out into their own windows
+     */
+    java.util.List<Component> getDetached() {
+        return detached.stream().map( frame -> frame.comp ).toList();
+    }
+
+    /**
+     * Moves a tab into its own window.
+     *
+     * @return the window, not yet visible
+     */
+    JFrame detach( int index ) {
+        OuterFrame frame = new OuterFrame();
+        frame.tab = getTabComponentAt( index );
+        frame.comp = getComponentAt( index );
+        frame.tabTitle = getTitleAt( index );
+        frame.icon = getIconAt( index );
+        frame.tip = getToolTipTextAt( index );
+        removeTabAt( index );
+        frame.setTitle( frame.tabTitle );
+        frame.getContentPane().add( frame.comp );
+        detached.add( frame );
+        frame.setSize( frame.comp.getSize() );
+        frame.validate();
+        return frame;
+    }
+
+    /**
+     * Closes the window a tab was dragged out into, if it is in one, without
+     * putting the tab back.
+     */
+    void closeDetached( Component comp ) {
+        for ( OuterFrame frame : java.util.List.copyOf( detached ) ) {
+            if ( frame.comp == comp ) {
+                detached.remove( frame );
+                frame.dispose();
+            }
+        }
+    }
+
+    /**
      * @return the glass
      */
     public GlassPane getGlass() {
@@ -297,6 +328,7 @@ public class DnDTabbedPane extends JTabbedPane {
 
                 @Override
                 public void windowClosing( WindowEvent e ) {
+                  detached.remove( OuterFrame.this );
                   DnDTabbedPane.this.addTab( tabTitle, icon, comp, tip );
                   int idx = DnDTabbedPane.this.indexOfComponent( comp );
                   DnDTabbedPane.this.setTabComponentAt( idx, tab );

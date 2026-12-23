@@ -190,6 +190,13 @@ public class RuntimeProperties {
         return folders.settingsFile().toString();
     }
 
+    /**
+     * @return the folder of the settings file
+     */
+    static Path getSettingsFolder() {
+        return folders.settingsFolder();
+    }
+
     public static void init() {
 
         readProperties( instance.runtimeProperties );

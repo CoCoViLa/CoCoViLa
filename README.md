@@ -39,6 +39,8 @@ You can also run them through Maven: `./mvnw exec:exec -Prun-se` (Scheme Editor)
 
 CoCoViLa keeps its settings in `~/.cocovila/config.xml` (on Windows `%APPDATA%\CoCoViLa\config.xml`) and writes the synthesized sources to `~/CoCoViLa/generated/`. On its first start it copies the `config.xml` an earlier version left in the current directory, so those settings carry over.
 
+The Scheme Editor starts as it was closed: with the same tabs and schemes, and with the changes that were not saved. `session.xml` beside `config.xml` lists the tabs, and the folder `unsaved` there holds copies of the schemes with unsaved changes; the scheme files themselves change only when you save. With a second Scheme Editor running, only the first one keeps its tabs, and the exit question says when unsaved changes would be lost.
+
 On a first start without earlier settings, the Scheme Editor offers to download the demo packages, the latest release of [DemoPackages](https://github.com/CoCoViLa/DemoPackages), into a folder of your choice (`~/CoCoViLa/packages` by default). **Help → Download Demo Packages** does the same at any time; files already in the folder are kept.
 
 ## Development

@@ -23,7 +23,12 @@ package ee.ioc.cs.vsle.editor;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
+import java.nio.file.Path;
 import java.util.*;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.*;
 import javax.swing.event.*;
@@ -75,6 +80,11 @@ public class Editor extends JFrame implements ChangeListener {
     private JCheckBoxMenuItem ctrlCheckBox;
     private JCheckBoxMenuItem showPortCheckBox;
     private JCheckBoxMenuItem showObjectNamesCheckBox;
+
+    /** Keeps the open tabs; null if they are not kept, e.g. as another
+     *  running editor does it. */
+    private Session session;
+    private final AtomicBoolean stateSaved = new AtomicBoolean();
     
     /**
      * Class constructor [1].
@@ -453,13 +463,22 @@ public class Editor extends JFrame implements ChangeListener {
      * Close application.
      */
     public void exitApplication() {
-        int confirmed = JOptionPane.showConfirmDialog( this, "Exit Application?", Menu.EXIT, JOptionPane.OK_CANCEL_OPTION );
+        int confirmed = JOptionPane.showConfirmDialog( this, exitQuestion(), Menu.EXIT, JOptionPane.OK_CANCEL_OPTION );
         switch ( confirmed ) {
         case JOptionPane.OK_OPTION:
 
             SwingUtilities.invokeLater( new Runnable() {
                 @Override
                 public void run() {
+
+                    try {
+                        saveSession();
+                    } catch ( IOException | RuntimeException e ) {
+                        logger.error( "Cannot keep the open tabs", e );
+                        if ( !exitWithoutSession( e ) ) {
+                            return;
+                        }
+                    }
 
                     int state = getExtendedState();
 
@@ -475,6 +494,7 @@ public class Editor extends JFrame implements ChangeListener {
 
                     RuntimeProperties.save();
 
+                    stateSaved.set( true );
                     System.exit( 0 );
                 }
             } );
@@ -483,6 +503,189 @@ public class Editor extends JFrame implements ChangeListener {
         case JOptionPane.CANCEL_OPTION:
             break;
         }
+    }
+
+    /**
+     * @return the question to ask before exiting, which tells what happens to
+     *         unsaved changes
+     */
+    String exitQuestion() {
+        String question = "Exit Application?";
+        StringBuilder unsaved = new StringBuilder();
+        for ( Canvas canvas : getCanvases() ) {
+            if ( hasUnsavedChanges( canvas ) ) {
+                unsaved.append( "\n    " ).append( titleOf( canvas ) );
+            }
+        }
+        if ( unsaved.length() == 0 ) {
+            return question;
+        }
+        return question + ( session != null
+                ? "\n\nUnsaved changes are kept for the next start:"
+                : "\n\nUnsaved changes will be lost:" ) + unsaved;
+    }
+
+    private boolean exitWithoutSession( Exception reason ) {
+        return JOptionPane.showConfirmDialog( this,
+                "The open tabs and unsaved changes cannot be kept:\n" + reason.getMessage()
+                        + "\n\nExit anyway and lose unsaved changes?",
+                Menu.EXIT, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE ) == JOptionPane.OK_OPTION;
+    }
+
+    private static boolean hasUnsavedChanges( Canvas canvas ) {
+        try {
+            return canvas.hasUnsavedChanges();
+        } catch ( RuntimeException e ) {
+            logger.error( "Cannot compare the scheme with the saved one", e );
+            return true;
+        }
+    }
+
+    private static String titleOf( Canvas canvas ) {
+        String scheme = canvas.getSchemeTitle();
+        return scheme != null ? scheme : canvas.getPackage().getName();
+    }
+
+    /**
+     * @return the tabs' canvases in order, then those in their own windows
+     */
+    private List<Canvas> getCanvases() {
+        List<Canvas> canvases = new ArrayList<>();
+        for ( int i = 0; i < tabbedPane.getTabCount(); i++ ) {
+            canvases.add( (Canvas) tabbedPane.getComponentAt( i ) );
+        }
+        for ( Component canvas : tabbedPane.getDetached() ) {
+            canvases.add( (Canvas) canvas );
+        }
+        return canvases;
+    }
+
+    /**
+     * Saves which tabs are open, with their unsaved changes, for the next
+     * start.
+     */
+    void saveSession() throws IOException {
+        if ( session == null ) {
+            return;
+        }
+        List<Session.Tab> tabs = new ArrayList<>();
+        for ( Canvas canvas : getCanvases() ) {
+            Path unsaved = canvas.hasUnsavedChanges()
+                    ? session.writeUnsaved( titleOf( canvas ), canvas.getSchemeXml() )
+                    : null;
+            tabs.add( new Session.Tab( canvas.getPackage().getPath(), canvas.getLastScheme(), unsaved, canvas.getScale(),
+                    canvas.isGridVisible(), canvas.isCtrlPanelVisible(), canvas.isDrawPorts(), canvas.isShowObjectNames() ) );
+        }
+        session.save( new Session.State( tabs, tabbedPane.getSelectedIndex() ) );
+    }
+
+    /**
+     * Opens the tabs of the last session, and from now on keeps the open tabs
+     * in the given one.
+     *
+     * @return the copies of unsaved schemes that could not be opened; they
+     *         stay where they are
+     */
+    List<Path> restoreSession( Session lastSession, Session.State state ) {
+        session = lastSession;
+        List<Path> notOpened = new ArrayList<>();
+        Canvas selected = null;
+        for ( int i = 0; i < state.tabs().size(); i++ ) {
+            Session.Tab tab = state.tabs().get( i );
+            Canvas canvas = null;
+            boolean unsavedOpened = false;
+            try {
+                File packageFile = new File( tab.packageFile() );
+                canvas = packageFile.exists() ? openPackage( packageFile ) : null;
+                if ( canvas != null ) {
+                    canvas.setScale( tab.zoom() );
+                    canvas.setGridVisible( tab.grid() );
+                    canvas.setCtrlPanelVisible( tab.controls() );
+                    canvas.setDrawPorts( tab.ports() );
+                    canvas.showObjectNames( tab.names() );
+                    unsavedOpened = openScheme( canvas, tab );
+                    updateWindowTitle();
+                }
+            } catch ( RuntimeException e ) {
+                logger.error( "Cannot open {} again", tab, e );
+            }
+            if ( tab.unsaved() != null && !unsavedOpened ) {
+                session.keep( tab.unsaved() );
+                notOpened.add( tab.unsaved() );
+            }
+            if ( i == state.selected() ) {
+                selected = canvas;
+            }
+        }
+        if ( selected != null ) {
+            tabbedPane.setSelectedComponent( selected );
+        }
+        return notOpened;
+    }
+
+    /**
+     * @return true if the tab's unsaved changes were opened
+     */
+    private static boolean openScheme( Canvas canvas, Session.Tab tab ) {
+        if ( tab.unsaved() != null && canvas.restoreUnsaved( tab.unsaved().toFile(), tab.schemeFile() ) ) {
+            return true;
+        }
+        if ( tab.schemeFile() != null ) {
+            File file = new File( tab.schemeFile() );
+            if ( file.exists() ) {
+                canvas.loadScheme( file );
+            } else {
+                canvas.setStatusBarText( "The scheme is no longer there: " + file );
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Saves the settings and the open tabs when the application is ended from
+     * outside, e.g. by logging out or by Eclipse's Terminate.
+     */
+    private void saveOnShutdown() {
+        Runtime.getRuntime().addShutdownHook( new Thread( () -> {
+            if ( stateSaved.get() ) {
+                return;
+            }
+            CountDownLatch done = new CountDownLatch( 1 );
+            SwingUtilities.invokeLater( () -> {
+                saveStateOnce();
+                done.countDown();
+            } );
+            try {
+                // the event thread does not answer if it is what is exiting
+                if ( !done.await( 2, TimeUnit.SECONDS ) ) {
+                    if ( !saveStateOnce() ) {
+                        done.await( 5, TimeUnit.SECONDS );
+                    }
+                }
+            } catch ( InterruptedException e ) {
+                Thread.currentThread().interrupt();
+            }
+        }, "save-on-shutdown" ) );
+    }
+
+    /**
+     * @return false if the state is saved, or being saved, already
+     */
+    private boolean saveStateOnce() {
+        if ( !stateSaved.compareAndSet( false, true ) ) {
+            return false;
+        }
+        try {
+            saveSession();
+        } catch ( IOException | RuntimeException e ) {
+            logger.error( "Cannot keep the open tabs", e );
+        }
+        int state = getExtendedState();
+        if ( ( state & MAXIMIZED_BOTH ) == 0 ) {
+            RuntimeProperties.setSchemeEditorWindowProps( getBounds(), state );
+        }
+        RuntimeProperties.save();
+        return true;
     }
 
     /**
@@ -628,15 +831,41 @@ public class Editor extends JFrame implements ChangeListener {
      */
     void openNewCanvasWithPackage( File f ) {
 
-        VPackage pkg;
-        if((pkg = PackageXmlProcessor.load(f)) != null ) {
+        if ( openPackage( f ) != null ) {
             RuntimeProperties.setLastPath( f.getAbsolutePath() );
-            Canvas canvas = new Canvas( pkg, f.getParent() + File.separator );
-            RuntimeProperties.addOpenPackage( pkg );
-            addCanvas(canvas);
-            updateWindowTitle();
         }
     } // loadPackage
+
+    /**
+     * Opens a package in a new tab.
+     *
+     * @return the tab's canvas, or null if the package cannot be loaded
+     */
+    private Canvas openPackage( File f ) {
+        VPackage pkg = PackageXmlProcessor.load( f );
+        if ( pkg == null ) {
+            return null;
+        }
+        Canvas canvas = new Canvas( pkg, f.getParent() + File.separator );
+        RuntimeProperties.addOpenPackage( pkg );
+        addCanvas( canvas );
+        updateWindowTitle();
+        return canvas;
+    }
+
+    /**
+     * Selects the tab with the package, or opens it in a new one.
+     */
+    private void showPackage( File f ) {
+        for ( Canvas canvas : getCanvases() ) {
+            if ( tabbedPane.indexOfComponent( canvas ) >= 0
+                    && new File( canvas.getPackage().getPath() ).getAbsoluteFile().equals( f ) ) {
+                tabbedPane.setSelectedComponent( canvas );
+                return;
+            }
+        }
+        openNewCanvasWithPackage( f );
+    }
 
     private void addCanvas(final Canvas canvas) {
         int count = 0;
@@ -701,13 +930,13 @@ public class Editor extends JFrame implements ChangeListener {
 
         Look.getInstance().initDefaultLnF();
 
-        final Editor window = new Editor();
-        s_instance = window;
-        quitThroughExit( window );
+        final Editor window = createWindow();
+        final boolean commandLine = args.length > 0 && args[ 0 ].equals( "-p" );
+        final List<Path> notOpened = commandLine ? List.of() : window.openLastSession( args.length > 0 );
         
         if ( args.length > 0 ) {
 
-            if ( args[ 0 ].equals( "-p" ) ) {
+            if ( commandLine ) {
 
                 // relative to the folder it was started in, like the file below
                 File folder = new File( args.length == 3 ? args[ 2 ] : System.getProperty( "user.dir" ) );
@@ -722,25 +951,13 @@ public class Editor extends JFrame implements ChangeListener {
                 File file = new File( args[ 0 ] ).getAbsoluteFile();
 
                 if ( file.exists() ) {
-                    window.openNewCanvasWithPackage( file );
-                }
-            }
-
-        } else {
-
-            for ( String packageFile : RuntimeProperties.getPrevOpenPackages() ) {
-
-                File f = new File( packageFile );
-
-                if ( f.exists() ) {
-                    logger.debug( "Found package file name {} from the configuration file.", packageFile );
-                    window.openNewCanvasWithPackage( f );
+                    window.showPackage( file );
                 }
             }
 
         }
 
-        window.setTitle( WINDOW_TITLE );
+        window.updateWindowTitle();
 
         //restore window location, size and state
         final String[] bs = RuntimeProperties.getSchemeEditorWindowProps().split( ";" );
@@ -766,10 +983,56 @@ public class Editor extends JFrame implements ChangeListener {
         SpecGenerator.init();
         XMLSpecGenerator.init();
 
-        if ( RuntimeProperties.isCleanInstall() && !( args.length > 0 && args[ 0 ].equals( "-p" ) ) ) {
+        // not before the tabs are back, or exiting would save only some of them
+        quitThroughExit( window );
+        if ( !commandLine ) {
+            window.saveOnShutdown();
+        }
+
+        if ( !notOpened.isEmpty() ) {
+            SwingUtilities.invokeLater( () -> window.tellNotOpened( notOpened ) );
+        }
+
+        if ( RuntimeProperties.isCleanInstall() && !commandLine ) {
             // after the window has its place
             SwingUtilities.invokeLater( () -> DemoPackagesDialog.offer( window ) );
         }
+    }
+
+    /**
+     * Opens what was open when the editor was last closed.
+     *
+     * @param packageGiven whether a package to open was given at the start
+     * @return the copies of unsaved schemes that could not be opened
+     */
+    private List<Path> openLastSession( boolean packageGiven ) {
+        session = Session.open( RuntimeProperties.getSettingsFolder() ).orElse( null );
+
+        Optional<Session.State> last = session == null ? Optional.empty() : session.load();
+        if ( last.isPresent() ) {
+            return restoreSession( session, last.get() );
+        }
+
+        // a second editor, or the first start of a version with sessions
+        if ( !packageGiven ) {
+            for ( String packageFile : RuntimeProperties.getPrevOpenPackages() ) {
+                File f = new File( packageFile );
+                if ( f.exists() ) {
+                    logger.debug( "Found package file name {} from the configuration file.", packageFile );
+                    openPackage( f );
+                }
+            }
+        }
+        return List.of();
+    }
+
+    private void tellNotOpened( List<Path> copies ) {
+        StringBuilder message = new StringBuilder( "These schemes with unsaved changes could not be opened again.\n"
+                + "They are kept in:" );
+        for ( Path copy : copies ) {
+            message.append( "\n    " ).append( copy );
+        }
+        JOptionPane.showMessageDialog( this, message, "Unsaved Changes", JOptionPane.WARNING_MESSAGE );
     }
 
     /*
@@ -848,6 +1111,11 @@ public class Editor extends JFrame implements ChangeListener {
         setTitle( windowTitle );
     }
 
+    static Editor createWindow() {
+        s_instance = new Editor();
+        return s_instance;
+    }
+
     public static Editor getInstance() {
         return s_instance;
     }
@@ -908,6 +1176,7 @@ public class Editor extends JFrame implements ChangeListener {
             return;
         canv.destroy();
         tabbedPane.remove(canv);
+        tabbedPane.closeDetached(canv);
         if (tabbedPane.getTabCount() > 0) {
             getCurrentCanvas().drawingArea.grabFocus();
         }

@@ -175,6 +175,11 @@ public class Palette extends PaletteBase {
     }
 
     @Override
+    protected float getInitialZoom() {
+        return canvas.getScale();
+    }
+
+    @Override
     protected ActionListener getZoomListener() {
         return new ActionListener() {
 
