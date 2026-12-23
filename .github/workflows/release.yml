@@ -78,7 +78,7 @@ jobs:
           # the oldest one: the installer needs the C library of the system
           # it was built on, or a newer one
           - { name: Linux, os: ubuntu-22.04 }
-          - { name: macOS Apple silicon, os: macos-latest }
+          - { name: macOS Apple silicon, os: macos-15 }
           - { name: macOS Intel, os: macos-15-intel }
           - { name: Windows, os: windows-latest }
     defaults:
