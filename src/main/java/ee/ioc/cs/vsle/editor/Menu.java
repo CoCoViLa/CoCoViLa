@@ -106,6 +106,7 @@ public class Menu {
     // HELP
     public static final String DOCS = "Docs";
     public static final String DEMO_PACKAGES = "Download Demo Packages";
+    public static final String UPDATES = "Check for Updates";
 
     // Object popup menu item names.
     public static final String CLONE = "Clone";

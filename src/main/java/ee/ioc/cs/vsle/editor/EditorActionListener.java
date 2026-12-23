@@ -386,6 +386,8 @@ public class EditorActionListener implements ActionListener {
 
             } else if ( e.getActionCommand().equals( Menu.DEMO_PACKAGES ) ) {
                 DemoPackagesDialog.open( Editor.getInstance() );
+            } else if ( e.getActionCommand().equals( Menu.UPDATES ) ) {
+                UpdateDialog.open( Editor.getInstance() );
             } else if ( e.getActionCommand().equals( Menu.SETTINGS ) ) {
                 Editor.getInstance().openOptionsDialog();
             } else if ( e.getActionCommand().equals( Menu.FONTS ) ) {

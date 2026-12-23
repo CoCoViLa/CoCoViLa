@@ -23,6 +23,8 @@ The installers are not signed yet, so the system warns about them:
 - **macOS** (`.dmg`; `arm64` is for Apple silicon, `x64` for Intel): drag CoCoViLa to Applications and open it. When macOS refuses, go to **System Settings → Privacy & Security** and choose **Open Anyway**. If it says that the app is damaged, run `xattr -dr com.apple.quarantine /Applications/CoCoViLa.app` in Terminal.
 - **Linux** (`.deb`, for Debian 12, Ubuntu 22.04 and newer): `sudo apt install ./CoCoViLa-<version>-linux-x64.deb`.
 
+Once a day, an installed CoCoViLa asks GitHub at its start whether there is a newer release, and offers to download its installer. On Windows and macOS it then quits and opens the installer; on Linux it shows the command to run. Your settings and open tabs stay. To turn this off, clear **Options → Settings → Check for updates daily**; **Help → Check for Updates** looks at any time.
+
 The rest of this page is about building CoCoViLa from its sources.
 
 ## Requirements

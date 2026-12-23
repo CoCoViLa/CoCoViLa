@@ -45,6 +45,7 @@ public class OptionsDialog extends JDialog {
     private static final JLabel lblDefaultZoom = new JLabel( "Default Zoom:" );
     private static final JLabel lblDumpGen = new JLabel("Dump generated files:");
     private static final JLabel lblDefaultEditor = new JLabel("Editor:");
+    private static final JLabel lblCheckForUpdates = new JLabel( "Check for updates daily:" );
 
     // Text Fields.
     private static final JTextField tfGenFilesDir = new JTextField( 40 );
@@ -58,6 +59,7 @@ public class OptionsDialog extends JDialog {
     private static final JCheckBox chbSnapToGrid = new JCheckBox();
     private static final JCheckBox chbSyntaxColor = new JCheckBox();
     private static final JCheckBox chbDumpGen = new JCheckBox();
+    private static final JCheckBox chbCheckForUpdates = new JCheckBox();
 
     // Spinners.
     private JSpinner spinnerGridStep = new JSpinner( new SpinnerNumberModel( 1, 1, 100, 1 ) );
@@ -159,6 +161,10 @@ public class OptionsDialog extends JDialog {
         pnlSettings.add(lblDefaultEditor, cLabels);
         pnlSettings.add(tfDefaultEditor, cSettings);
 
+        // checkForUpdates
+        pnlSettings.add(lblCheckForUpdates, cLabels);
+        pnlSettings.add(chbCheckForUpdates, cSettings);
+
         // Window layout
 
         // Buttons are added first, this way they are not covered by the
@@ -230,6 +236,7 @@ public class OptionsDialog extends JDialog {
         chbSyntaxColor.setSelected( RuntimeProperties.isSyntaxHighlightingOn() );
         chbDumpGen.setSelected(RuntimeProperties.isDumpGenerated());
         tfDefaultEditor.setText(RuntimeProperties.getDefaultEditor());
+        chbCheckForUpdates.setSelected( RuntimeProperties.isCheckForUpdates() );
     } // initializeSettings
 
     /**
@@ -249,6 +256,7 @@ public class OptionsDialog extends JDialog {
         RuntimeProperties.setSyntaxHighlightingOn( chbSyntaxColor.isSelected() );
         RuntimeProperties.setDumpGenerated(chbDumpGen.isSelected());
         RuntimeProperties.setDefaultEditor(tfDefaultEditor.getText());
+        RuntimeProperties.setCheckForUpdates( chbCheckForUpdates.isSelected() );
         RuntimeProperties.save();
 
         closeDialog();

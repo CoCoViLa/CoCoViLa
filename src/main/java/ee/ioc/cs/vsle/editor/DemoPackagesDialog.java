@@ -317,7 +317,7 @@ final class DemoPackagesDialog extends JDialog {
      * @return text that wraps at the dialog's width, also within a long
      *         word such as a path, and looks like a label
      */
-    private static JTextArea text( String value ) {
+    static JTextArea text( String value ) {
         JTextArea area = new JTextArea( value );
         area.setEditable( false );
         area.setFocusable( false );

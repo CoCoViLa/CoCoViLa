@@ -156,6 +156,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.jar.outputs.version }}
-        run: >
-          gh release create "$VERSION" installers/* --repo "$GITHUB_REPOSITORY"
-          --target "$GITHUB_SHA" --title "CoCoViLa $VERSION" --generate-notes
+        # CoCoViLa compares an update with SHA256SUMS before it opens it
+        run: |
+          (cd installers && sha256sum -- * > ../SHA256SUMS)
+          gh release create "$VERSION" installers/* SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "CoCoViLa $VERSION" --generate-notes

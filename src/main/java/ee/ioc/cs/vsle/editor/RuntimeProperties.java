@@ -27,6 +27,8 @@ import java.io.*;
 import java.lang.reflect.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.List;
 
@@ -71,6 +73,9 @@ public class RuntimeProperties {
     private static final String ANTI_ALIASING = "antiAliasing";
     private static final String SHOW_GRID = "showGrid";
     private static final String SHOW_CONTROLS = "showControls";
+    private static final String CHECK_FOR_UPDATES = "checkForUpdates";
+    private static final String LAST_UPDATE_CHECK = "lastUpdateCheck";
+    private static final String SKIPPED_UPDATE = "skippedUpdate";
     private static final String GRID_STEP = "gridStep";
     private static final String NUDGE_STEP = "nudgeStep";
     private static final String SNAP_TO_GRID = "snapToGrid";
@@ -110,6 +115,7 @@ public class RuntimeProperties {
         defaultProperties.put( ANTI_ALIASING, Boolean.TRUE.toString() );
         defaultProperties.put( SHOW_GRID, Boolean.TRUE.toString() );
         defaultProperties.put( SHOW_CONTROLS, Boolean.FALSE.toString() );
+        defaultProperties.put( CHECK_FOR_UPDATES, Boolean.TRUE.toString() );
         defaultProperties.put( GRID_STEP, Integer.toString( 15 ) );
         defaultProperties.put( NUDGE_STEP, Integer.toString( 1 ) );
         defaultProperties.put( SNAP_TO_GRID, Boolean.FALSE.toString() );
@@ -523,6 +529,44 @@ public class RuntimeProperties {
      */
     public static boolean isShowGrid() {
         return instance.showGrid;
+    }
+
+    /**
+     * @return whether to look for a newer version once a day
+     */
+    static boolean isCheckForUpdates() {
+        return Boolean.parseBoolean( instance.runtimeProperties.getProperty( CHECK_FOR_UPDATES ) );
+    }
+
+    static void setCheckForUpdates( boolean check ) {
+        instance.runtimeProperties.setProperty( CHECK_FOR_UPDATES, Boolean.toString( check ) );
+    }
+
+    /**
+     * @return when the last check for a newer version succeeded, or null
+     */
+    static Instant getLastUpdateCheck() {
+        String time = instance.runtimeProperties.getProperty( LAST_UPDATE_CHECK );
+        try {
+            return time == null ? null : Instant.parse( time );
+        } catch ( DateTimeParseException e ) {
+            return null;
+        }
+    }
+
+    static void setLastUpdateCheck( Instant time ) {
+        instance.runtimeProperties.setProperty( LAST_UPDATE_CHECK, time.toString() );
+    }
+
+    /**
+     * @return the version not to offer again, or null
+     */
+    static String getSkippedUpdate() {
+        return instance.runtimeProperties.getProperty( SKIPPED_UPDATE );
+    }
+
+    static void setSkippedUpdate( String version ) {
+        instance.runtimeProperties.setProperty( SKIPPED_UPDATE, version );
     }
 
     public static void setShowControls( boolean showControls ) {
