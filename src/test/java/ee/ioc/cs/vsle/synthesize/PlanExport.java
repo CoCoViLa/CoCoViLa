@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
 
 /**
  * Writes the problem given to the planner, and the plan it made, as JSON, so that
- * a program that shares no code with the planner can check the plan.
+ * a program that shares no code with the planner can check the plan: {@code ssp-check}
+ * of <a href="https://github.com/CoCoViLa/ssp-lean">ssp-lean</a>.
  * Attributes and relations are referred to by their positions in the lists. A step
  * has one body, a list of steps, for each subtask of its relation. {@code goals} is
  * what the plan computes, and {@code missed} is the goals the planner did not solve.
