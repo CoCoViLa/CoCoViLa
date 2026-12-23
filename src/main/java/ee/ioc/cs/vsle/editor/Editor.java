@@ -867,6 +867,69 @@ public class Editor extends JFrame implements ChangeListener {
         openNewCanvasWithPackage( f );
     }
 
+    /**
+     * Opens a package or scheme file given at the start, or from the file
+     * manager.
+     */
+    private void openFile( File file ) {
+        if ( !SchemeFile.isScheme( file ) ) {
+            showPackage( file );
+            return;
+        }
+        try {
+            showScheme( file );
+        } catch ( IOException e ) {
+            logger.warn( "Cannot open {}", file, e );
+            JOptionPane.showMessageDialog( this, "Cannot open " + file + "\n" + e.getMessage(), "Open Scheme",
+                    JOptionPane.ERROR_MESSAGE );
+        }
+    }
+
+    /**
+     * Selects the scheme's tab, or opens the scheme in a new one with the
+     * package that is beside it, or else with an open package of that name.
+     *
+     * @throws IOException if the file is not a scheme or has no package
+     */
+    void showScheme( File scheme ) throws IOException {
+        for ( Canvas canvas : getCanvases() ) {
+            if ( tabbedPane.indexOfComponent( canvas ) >= 0 && scheme.getAbsolutePath().equals( canvas.getLastScheme() ) ) {
+                tabbedPane.setSelectedComponent( canvas );
+                return;
+            }
+        }
+
+        String name = SchemeFile.packageName( scheme );
+        File packageFile = SchemeFile.packageBeside( scheme, name )
+                .or( () -> getCanvases().stream()
+                        .map( Canvas::getPackage )
+                        .filter( pkg -> name.equals( pkg.getName() ) )
+                        .map( pkg -> new File( pkg.getPath() ) )
+                        .findFirst() )
+                .orElseThrow( () -> new IOException( "Its package \"" + name + "\" is not in the same folder.\n"
+                        + "Open the package first, then the scheme." ) );
+
+        Canvas canvas = openPackage( packageFile );
+        if ( canvas != null ) {
+            RuntimeProperties.setLastPath( scheme.getAbsolutePath() );
+            canvas.loadScheme( scheme );
+            updateWindowTitle();
+        }
+    }
+
+    /**
+     * On macOS a double-clicked file comes as an event, also when it starts
+     * the application. Elsewhere it is an argument.
+     */
+    private static void openFilesFromFinder( Editor window ) {
+        if ( Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported( Desktop.Action.APP_OPEN_FILE ) ) {
+            Desktop.getDesktop().setOpenFileHandler( event -> SwingUtilities.invokeLater( () -> {
+                event.getFiles().forEach( window::openFile );
+                window.toFront();
+            } ) );
+        }
+    }
+
     private void addCanvas(final Canvas canvas) {
         int count = 0;
 
@@ -951,7 +1014,7 @@ public class Editor extends JFrame implements ChangeListener {
                 File file = new File( args[ 0 ] ).getAbsoluteFile();
 
                 if ( file.exists() ) {
-                    window.showPackage( file );
+                    window.openFile( file );
                 }
             }
 
@@ -985,6 +1048,7 @@ public class Editor extends JFrame implements ChangeListener {
 
         // not before the tabs are back, or exiting would save only some of them
         quitThroughExit( window );
+        openFilesFromFinder( window );
         if ( !commandLine ) {
             window.saveOnShutdown();
         }
@@ -993,7 +1057,7 @@ public class Editor extends JFrame implements ChangeListener {
             SwingUtilities.invokeLater( () -> window.tellNotOpened( notOpened ) );
         }
 
-        if ( RuntimeProperties.isCleanInstall() && !commandLine ) {
+        if ( RuntimeProperties.isCleanInstall() && args.length == 0 ) {
             // after the window has its place
             SwingUtilities.invokeLater( () -> DemoPackagesDialog.offer( window ) );
         }
