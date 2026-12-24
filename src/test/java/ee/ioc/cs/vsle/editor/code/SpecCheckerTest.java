@@ -131,6 +131,17 @@ public class SpecCheckerTest {
     }
 
     @Test
+    public void componentThatUsesItselfIsAtItsDeclaration() throws IOException {
+        write( "Circular", "public class Circular {\n    /*@ specification Circular {\n        Circular c;\n    }@*/\n}\n" );
+        String text = scheme( "        Circular a;\n" );
+        List<Problem> problems = SpecChecker.check( text, Content.JAVA, context );
+        assertEquals( 1, problems.size(), problems.toString() );
+        Problem p = problems.get( 0 );
+        assertEquals( text.indexOf( "Circular a" ), p.getOffset() );
+        assertEquals( "The specification of class Circular uses itself, directly or through other classes", p.getMessage() );
+    }
+
+    @Test
     public void missingSuperclassIsOnTheHeaderLine() {
         String text = "public class Calc {\n    /*@ specification Calc super Missing {\n        double v;\n    } @*/\n}\n";
         List<Problem> problems = SpecChecker.check( text, Content.JAVA, context );

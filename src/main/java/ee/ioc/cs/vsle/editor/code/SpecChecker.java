@@ -158,9 +158,6 @@ public final class SpecChecker {
             return List.of();
         } catch ( SpecParseException | IllegalStateException e ) {
             return List.of( source.problemAt( walker.current(), messageOf( e ) ) );
-        } catch ( StackOverflowError e ) {
-            return List.of( source.problemAt( walker.current(),
-                    "The specification uses itself, directly or through other classes" ) );
         } catch ( RuntimeException e ) {
             // the parser failed on input it does not expect: synthesis will report it
             logger.debug( "Checking the specification failed", e );
