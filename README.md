@@ -67,6 +67,8 @@ On a first start without earlier settings, the Scheme Editor offers to download 
   ./mvnw test -Dtest=PlanExportTest -Dcocovila.packages=<that directory> -Dcocovila.plans=<output directory>
   ```
 
+  `-Dtest=RandomPlansTest -Dcocovila.plans=<output directory>` writes the plans for 40,000 random specifications instead, the same ones in every run.
+
 - To build without a local JDK, use Docker:
 
   ```bash
