@@ -311,7 +311,7 @@ public class LineType {
     
     public static class Axiom implements Statement {
         private boolean isSpecAxiom;
-        private Map<String, String[][]> subtasks = new LinkedHashMap<String, String[][]>();
+        private List<Map.Entry<String, String[][]>> subtasks = new ArrayList<Map.Entry<String, String[][]>>();
         private String[] inputs;
         private String[] outputs;
         private String method;
@@ -330,13 +330,13 @@ public class LineType {
         /**
          * @param subtasks the subtasks to set
          */
-        void setSubtasks( Map<String, String[][]> subtasks ) {
+        void setSubtasks( List<Map.Entry<String, String[][]>> subtasks ) {
             this.subtasks = subtasks;
         }
         /**
          * @return the subtasks
          */
-        Map<String, String[][]> getSubtasks() {
+        List<Map.Entry<String, String[][]>> getSubtasks() {
             return subtasks;
         }
         /**

@@ -145,6 +145,17 @@ public class AxiomsTest extends AbstractParserTest {
   }
 
   @Test
+  public void testAxiom_withSameSubtaskTwice() {
+    specificationSourceProvider.add("M", wrapSpec("int x, y;", "M"));
+    for (String subtask : vars("[x -> y]", "[M |- x -> y]")) {
+      String spec = "int b, x, y;\n " + subtask + ", " + subtask + " -> b {m};";
+      AnnotatedClass ac = specificationLoader.isAntlrParser() ? loadSpec(spec) : loadSpecs(spec).getType("this");
+      ClassRelation cr = assertClassRelation(ac, RelType.TYPE_METHOD_WITH_SUBTASK, vars(), vars("b"), "m");
+      assertEquals(2, cr.getSubtasks().size(), spec);
+    }
+  }
+
+  @Test
   public void testAxiom_withSubtaskBadOrder() {
     assumeTrue(specificationLoader.isAntlrParser());
     

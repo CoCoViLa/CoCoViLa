@@ -324,6 +324,36 @@ public class SynthesisTest {
         assertEquals(1, program.get("u.r3"));
     }
 
+    /** A method gets an object for each subtask of its relation, also if they are the same (issue #158). */
+    @Test
+    public void sameIndependentSubtaskTwiceGivesTwoObjects() throws Throwable {
+        component("Counter", """
+                class Counter {
+                    /*@ specification Counter {
+                        int a, b;
+                        a -> b {count};
+                    }@*/
+                    int calls;
+                    int count(int a) { return a + ++calls; }
+                }
+                """);
+        component("U", """
+                class U {
+                    /*@ specification U {
+                        int r;
+                        [Counter |- a -> b], [Counter |- a -> b] -> r {m};
+                    }@*/
+                    int m(Subtask s, Subtask t) {
+                        return (Integer) s.run(new Object[] { 100 })[0] + (Integer) t.run(new Object[] { 20 })[0];
+                    }
+                }
+                """);
+
+        SynthesizedProgram program = synthesize(root("U u;\n-> u.r;"), false).run();
+
+        assertEquals(101 + 21, program.get("u.r"));
+    }
+
     @Test
     public void typedAliasIsPassedAsTypedArray() throws Throwable {
         component("Sum",
