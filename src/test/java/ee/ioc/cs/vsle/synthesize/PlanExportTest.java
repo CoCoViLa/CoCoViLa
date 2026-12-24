@@ -67,9 +67,9 @@ public class PlanExportTest {
                 "s.r"
                 ],
                 "relations":[
-                {"method":"this: s.x = 3","inputs":[],"outputs":[0],"subtasks":[]},
-                {"method":"s: sq","inputs":[0],"outputs":[1],"subtasks":[]},
-                {"method":"s: at10","inputs":[],"outputs":[2],"subtasks":[{"inputs":[0],"outputs":[1]}]}
+                {"method":"this: s.x = 3","inputs":[],"outputs":[0],"subtasks":[],"independent":[]},
+                {"method":"s: sq","inputs":[0],"outputs":[1],"subtasks":[],"independent":[]},
+                {"method":"s: at10","inputs":[],"outputs":[2],"subtasks":[{"inputs":[0],"outputs":[1]}],"independent":[]}
                 ],
                 "given":[],
                 "goals":[2],
@@ -98,9 +98,9 @@ public class PlanExportTest {
                 "q.c"
                 ],
                 "relations":[
-                {"method":"this: q.a = 1","inputs":[],"outputs":[0],"subtasks":[]},
-                {"method":"this: q.b = 2","inputs":[],"outputs":[1],"subtasks":[]},
-                {"method":"q: f","inputs":[0,1],"outputs":[2],"subtasks":[]}
+                {"method":"this: q.a = 1","inputs":[],"outputs":[0],"subtasks":[],"independent":[]},
+                {"method":"this: q.b = 2","inputs":[],"outputs":[1],"subtasks":[],"independent":[]},
+                {"method":"q: f","inputs":[0,1],"outputs":[2],"subtasks":[],"independent":[]}
                 ],
                 "given":[],
                 "goals":[0,1,2],
@@ -131,8 +131,8 @@ public class PlanExportTest {
                 "d.z"
                 ],
                 "relations":[
-                {"method":"this: d.x = 2","inputs":[],"outputs":[0],"subtasks":[]},
-                {"method":"d: f","inputs":[0],"outputs":[1],"subtasks":[]}
+                {"method":"this: d.x = 2","inputs":[],"outputs":[0],"subtasks":[],"independent":[]},
+                {"method":"d: f","inputs":[0],"outputs":[1],"subtasks":[],"independent":[]}
                 ],
                 "given":[],
                 "goals":[0,1],
@@ -159,7 +159,7 @@ public class PlanExportTest {
                 "d.x"
                 ],
                 "relations":[
-                {"method":"this: d.x = 2","inputs":[],"outputs":[0],"subtasks":[]}
+                {"method":"this: d.x = 2","inputs":[],"outputs":[0],"subtasks":[],"independent":[]}
                 ],
                 "given":[],
                 "goals":[0],
@@ -177,8 +177,9 @@ public class PlanExportTest {
                 double a, b;
                 a -> b {f};""");
         component("Use", """
-                double r;
-                [Ctx |- a -> b] -> r {m};""");
+                double r, q;
+                [Ctx |- a -> b] -> r {m};
+                [Ctx |- b -> a] -> q {m};""");
 
         assertEquals("""
                 {"name":"test",
@@ -189,7 +190,7 @@ public class PlanExportTest {
                 "_ctx.b"
                 ],
                 "relations":[
-                {"method":"_ctx: f","inputs":[0],"outputs":[1],"subtasks":[]}
+                {"method":"_ctx: f","inputs":[0],"outputs":[1],"subtasks":[],"independent":[]}
                 ],
                 "given":[0],
                 "goals":[1],
@@ -197,12 +198,26 @@ public class PlanExportTest {
                 "plan":[
                 {"relation":0,"bodies":[]}
                 ]},
-                {"name":"test",
+                {"name":"test, independent subtask [Ctx|-b->a]",
                 "attributes":[
-                "u.r"
+                "_ctx.a",
+                "_ctx.b"
                 ],
                 "relations":[
-                {"method":"u: m","inputs":[],"outputs":[0],"subtasks":[]}
+                {"method":"_ctx: f","inputs":[0],"outputs":[1],"subtasks":[],"independent":[]}
+                ],
+                "given":[1],
+                "goals":[],
+                "missed":[0],
+                "plan":null},
+                {"name":"test",
+                "attributes":[
+                "u.r",
+                "u.q"
+                ],
+                "relations":[
+                {"method":"u: m","inputs":[],"outputs":[0],"subtasks":[],"independent":[0]},
+                {"method":"u: m","inputs":[],"outputs":[1],"subtasks":[],"independent":[1]}
                 ],
                 "given":[],
                 "goals":[0],
