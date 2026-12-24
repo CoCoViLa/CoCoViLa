@@ -230,7 +230,7 @@ public class DepthFirstPlanner implements IPlanner {
                                     relOutputs.clear();
                                     unfoldVarsToSet( rel.getOutputs(), relOutputs );
                                     newVars.addAll( relOutputs );
-                                    context.addComputedVars( relOutputs, context.getDependencies( rel.getInputs() ) );
+                                    context.getFoundVars().addAll( relOutputs );
                                 }
                                 algorithm.addRel( rel );
                                 if ( isLinearLoggingOn() )
@@ -288,7 +288,7 @@ public class DepthFirstPlanner implements IPlanner {
         
         try {
 
-            Set<Rel> relsWithSubtasks = new LinkedHashSet<Rel>( problem.getRelsWithSubtasks() );
+            Set<Rel> relsWithSubtasks = problem.getRelsWithSubtasks();
             
             if( isIncremental ) {
                 int incrementalDepth = 0;
@@ -499,7 +499,7 @@ public class DepthFirstPlanner implements IPlanner {
                     //////////////////////DEPENDENT SUBTASK//////////////////////////////////////
                     else {
                         // lets clone the environment
-                        PlanningContext newContext = prepareNewContext( context, subtask );
+                        PlanningContext newContext = prepareNewContext( context, algorithm, subtask );
                         
                         sbtAlgorithm = new EvaluationAlgorithm();
                         
@@ -567,7 +567,7 @@ public class DepthFirstPlanner implements IPlanner {
                     unfoldVarsToSet( subtaskRel.getOutputs(), newVars );
                     
                     context.getKnownVars().addAll( newVars );
-                    context.addComputedVars( newVars, context.getDependencies( getVarsReadBy( result ) ) );
+                    context.getFoundVars().addAll( newVars );
 
                     subtaskRelIterator.remove();
 
@@ -598,50 +598,16 @@ public class DepthFirstPlanner implements IPlanner {
         return false;
     }
 
-    private PlanningContext prepareNewContext( PlanningContext context, Rel subtask ) {
+    private PlanningContext prepareNewContext( PlanningContext context, EvaluationAlgorithm algorithm, Rel subtask ) {
         
-        PlanningContext newContext = context.getCopy();
         // [x->y] assume x is known
         Set<Var> allSubtaskInputs = new LinkedHashSet<Var>();
         unfoldVarsToSet( subtask.getInputs(), allSubtaskInputs );
-        newContext.enterSubtask( allSubtaskInputs );
+        PlanningContext newContext = context.enterSubtask( allSubtaskInputs, algorithm );
         Set<Var> goals = new LinkedHashSet<Var>();
         unfoldVarsToSet( subtask.getOutputs(), goals );
         newContext.addGoals( goals );
         return newContext;
-    }
-
-    /**
-     * @return the variables whose values a step of an algorithm takes from the
-     *         context of the step, the bodies of its subtasks included
-     */
-    private static Set<Var> getVarsReadBy( PlanningResult step ) {
-        Set<Var> read = new LinkedHashSet<Var>();
-        Rel rel = step.getRel();
-        unfoldVarsToSet( rel.getInputs(), read );
-        for ( SubtaskRel subtask : rel.getSubtasks() ) {
-            if ( subtask.isIndependent() ) {
-                continue;
-            }
-            Set<Var> computedInBody = new HashSet<Var>();
-            unfoldVarsToSet( subtask.getInputs(), computedInBody );
-            for ( PlanningResult bodyStep : step.getSubtaskAlgorithm( subtask ) ) {
-                addIfNotIn( computedInBody, getVarsReadBy( bodyStep ), read );
-                unfoldVarsToSet( bodyStep.getRel().getOutputs(), computedInBody );
-            }
-            Set<Var> outputs = new LinkedHashSet<Var>();
-            unfoldVarsToSet( subtask.getOutputs(), outputs );
-            addIfNotIn( computedInBody, outputs, read );
-        }
-        return read;
-    }
-
-    private static void addIfNotIn( Set<Var> excluded, Set<Var> from, Set<Var> to ) {
-        for ( Var var : from ) {
-            if ( !excluded.contains( var ) ) {
-                to.add( var );
-            }
-        }
     }
 
     private static volatile int s_maxDepth = 2;// 0..2, i.e. 3

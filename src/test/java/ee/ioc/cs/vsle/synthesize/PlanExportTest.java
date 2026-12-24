@@ -75,7 +75,6 @@ public class PlanExportTest {
                 "goals":[2],
                 "missed":[],
                 "plan":[
-                {"relation":0,"bodies":[]},
                 {"relation":2,"bodies":[[{"relation":1,"bodies":[]}]]}
                 ]}
                 ]}

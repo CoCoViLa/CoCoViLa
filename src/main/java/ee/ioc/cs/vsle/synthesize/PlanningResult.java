@@ -61,6 +61,37 @@ public class PlanningResult {
         return solutions.get( subtask );
     }
 
+    /**
+     * @return variables whose values this step takes from outside, for the bodies of
+     *         its subtasks too
+     */
+    Set<Var> getVarsRead() {
+        Set<Var> read = new HashSet<Var>();
+        CodeGenerator.unfoldVarsToSet( rel.getInputs(), read );
+        if ( solutions == null ) {
+            return read;
+        }
+        for ( SubtaskRel subtask : solutions.keySet() ) {
+            if ( subtask.isIndependent() ) {
+                continue;
+            }
+            Set<Var> readInBody = new HashSet<Var>();
+            CodeGenerator.unfoldVarsToSet( subtask.getOutputs(), readInBody );
+            EvaluationAlgorithm body = solutions.get( subtask );
+            for ( int i = body.size() - 1; i >= 0; i-- ) {
+                Set<Var> computed = new HashSet<Var>();
+                CodeGenerator.unfoldVarsToSet( body.get( i ).getRel().getOutputs(), computed );
+                readInBody.removeAll( computed );
+                readInBody.addAll( body.get( i ).getVarsRead() );
+            }
+            Set<Var> given = new HashSet<Var>();
+            CodeGenerator.unfoldVarsToSet( subtask.getInputs(), given );
+            readInBody.removeAll( given );
+            read.addAll( readInBody );
+        }
+        return read;
+    }
+
     @Override
     public String toString() {
         return rel.toString();// + ", solutions=" + solutions + "]";

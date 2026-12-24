@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -197,6 +198,118 @@ public class SubtaskInputKnownOutsideTest {
                 """);
 
         assertEquals(105.0, run("c.a = 5; c.x = 3;", computeAll).get("c.r"));
+    }
+
+    /** Only w would need pair again, but nothing needs w, and pair would replace the given z. */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    public void inputIsNotReplacedByARelationTheBodyDoesNotNeed(boolean computeAll) throws Throwable {
+        component("""
+                double x, z, w, u, y, r;
+                alias (double) both = (z, w);
+                x -> both {pair};
+                z, u -> y {add};
+                [x, z, u -> y] -> r {apply};""", """
+                double[] pair(double x) { return new double[] { x, x + 1 }; }
+                double add(double z, double u) { return z + u; }
+                double apply(Subtask s) { return (Double) s.run(new Object[] { 10.0, 20.0, 1.0 })[0]; }
+                """);
+
+        assertEquals(21.0, run("c.x = 3;", computeAll).get("c.r"));
+        assertEquals(21.0, run("", computeAll).get("c.r"));
+    }
+
+    /** In the outer body y comes from the given a, so it does not depend on x there. */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    public void valueRecomputedInTheOuterBodyIsUsedInTheInnerOne(boolean computeAll) throws Throwable {
+        component("""
+                double x, a, y, u, z, r;
+                x -> a {inc};
+                a -> y {sq};
+                [x -> y], u -> z {inner};
+                [a, u -> z] -> r {outer};""", """
+                double inc(double x) { return x + 1; }
+                double sq(double a) { return a * a; }
+                double inner(Subtask s, double u) { return at10(s) + u; }
+                double outer(Subtask s) { return (Double) s.run(new Object[] { 5.0, 1.0 })[0]; }
+                """);
+
+        assertEquals(26.0, run("c.x = 3;", computeAll).get("c.r"));
+    }
+
+    /** a comes from the caller of the outermost subtask, so it is not computed from the innermost x. */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    public void inputOfTheOutermostSubtaskIsKeptInTheInnermostOne(boolean computeAll) throws Throwable {
+        component("""
+                double x, a, y, v, z, u, w, r;
+                x -> a {inc};
+                a -> y {sq};
+                [x -> y], v -> z {inner};
+                [v -> z], u -> w {inner};
+                [a, u -> w] -> r {outer};""", """
+                double inc(double x) { return x + 1; }
+                double sq(double a) { return a * a; }
+                double inner(Subtask s, double v) { return at10(s) + v; }
+                double outer(Subtask s) { return (Double) s.run(new Object[] { 5.0, 1.0 })[0]; }
+                """);
+
+        assertEquals(36.0, run("c.x = 3;", computeAll).get("c.r"));
+    }
+
+    /**
+     * The first method computes y outside, so the relation x, t -> y is not needed there.
+     * It is in the last subtask, where the first method would need r itself.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    public void valueComputedByARelationNotNeededOutside(boolean computeAll) throws Throwable {
+        component("""
+                double x, y, p, t, r;
+                p -> y {inc};
+                x, t -> y {add};
+                [p -> r], x -> y {withR};
+                [p -> y] -> t {at10};
+                [x -> y] -> r {at10};""", """
+                double inc(double p) { return p + 1; }
+                double add(double x, double t) { return x + t; }
+                double withR(Subtask s, double x) { return at10(s) + x; }
+                """);
+
+        assertEquals(21.0, run("c.x = 3;", computeAll).get("c.r"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    public void inputIsAnElementOfAnAliasInAnAlias(boolean computeAll) throws Throwable {
+        component("""
+                double k, x, b, c, y, r;
+                alias (double) in = (x, b);
+                alias all = (in, c);
+                k -> all {make};
+                all -> y {sum};
+                [x -> y] -> r {at10};""", """
+                Object[] make(double k) { return new Object[] { new double[] { k, k + 1 }, k + 2 }; }
+                double sum(Object[] all) { double[] in = (double[]) all[0]; return in[0] + in[1] + (Double) all[1]; }
+                """);
+
+        assertEquals(19.0, run("c.k = 3;", computeAll).get("c.r"));
+    }
+
+    /** The subtask gets x from its caller, so nothing needs the method that computes x (issue #150). */
+    @Test
+    public void inputIsNotComputedOutsideOnlyForTheSubtask() throws Throwable {
+        component("""
+                double a, x, y, r;
+                a -> x {fail};
+                x -> y {sq};
+                [x -> y] -> r {at10};""", """
+                double fail(double a) { throw new IllegalStateException(); }
+                double sq(double x) { return x * x; }
+                """);
+
+        assertEquals(100.0, run("c.a = 3;", false).get("c.r"));
     }
 
     private void component(String spec, String methods) throws IOException {
