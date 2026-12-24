@@ -287,6 +287,43 @@ public class SynthesisTest {
         assertEquals(290, program.get("v.r"));
     }
 
+    /**
+     * Independent subtasks are the same only if their inputs and outputs are,
+     * in the same order (issue #147).
+     */
+    @Test
+    public void independentSubtasksWithTheSameVariablesAreNotMixedUp() throws Throwable {
+        component("Ctx", """
+                class Ctx {
+                    /*@ specification Ctx {
+                        int a, b, c;
+                        a, b -> c {minus};
+                        a -> b {ten};
+                    }@*/
+                    int minus(int a, int b) { return a - b; }
+                    int ten(int a) { return 10 * a; }
+                }
+                """);
+        component("U", """
+                class U {
+                    /*@ specification U {
+                        int r1, r2, r3;
+                        [Ctx |- a, b -> c] -> r1 {m1};
+                        [Ctx |- a -> b, c] -> r2 {m2};
+                        [Ctx |- b, a -> c] -> r3 {m1};
+                    }@*/
+                    int m1(Subtask s) { return (Integer) s.run(new Object[] { 1, 2 })[0]; }
+                    int m2(Subtask s) { return (Integer) s.run(new Object[] { 1 })[1]; }
+                }
+                """);
+
+        SynthesizedProgram program = synthesize(root("U u;\n-> u.r1, u.r2, u.r3;"), false).run();
+
+        assertEquals(-1, program.get("u.r1"));
+        assertEquals(-9, program.get("u.r2"));
+        assertEquals(1, program.get("u.r3"));
+    }
+
     @Test
     public void typedAliasIsPassedAsTypedArray() throws Throwable {
         component("Sum",

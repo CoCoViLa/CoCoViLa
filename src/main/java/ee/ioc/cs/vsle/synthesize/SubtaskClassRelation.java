@@ -38,8 +38,6 @@ public class SubtaskClassRelation extends ClassRelation {
 
     private ClassField context;
 	
-	private int lazyHash = -1;
-	
 	/**
 	 * @param specLine
 	 */
@@ -74,7 +72,8 @@ public class SubtaskClassRelation extends ClassRelation {
     public boolean equals( Object obj ) {
         
         if( isIndependent() ) {
-            return this.hashCode() == obj.hashCode();
+            return obj instanceof SubtaskClassRelation && ( (SubtaskClassRelation) obj ).isIndependent()
+                    && key().equals( ( (SubtaskClassRelation) obj ).key() );
         }
         
         return super.equals( obj );
@@ -84,23 +83,15 @@ public class SubtaskClassRelation extends ClassRelation {
     public int hashCode() {
         
         if( isIndependent() ) {
-            if( lazyHash == -1 ) {
-                String res = context.getName();
-
-                for( ClassField in : inputs ) {
-                    res += in.getName();
-                }
-
-                for( ClassField out : outputs ) {
-                    res += out.getName();
-                }
-
-                lazyHash = res.hashCode();
-            }
-
-            return lazyHash;
+            return key().hashCode();
         }
         
         return super.hashCode();
+    }
+
+    /** The context, inputs and outputs of an independent subtask, in their order. */
+    private String key() {
+        return context.getType() + inputs.stream().map( ClassField::getName ).toList()
+                + outputs.stream().map( ClassField::getName ).toList();
     }
 }
