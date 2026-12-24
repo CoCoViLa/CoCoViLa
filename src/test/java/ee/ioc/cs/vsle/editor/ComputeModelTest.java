@@ -21,6 +21,7 @@ package ee.ioc.cs.vsle.editor;
  */
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -51,6 +52,28 @@ public class ComputeModelTest {
                 + "}\n" );
         assertArrayEquals( new Object[] { 25, "r=25" }, scheme().computeModel( "Square",
                 new String[] { "n" }, new String[] { "r", "text" }, new Object[] { 5 }, true ) );
+    }
+
+    /** The inner calls must not change the value of a, which the outer ones add last. */
+    @Test
+    public void nestedCallsOfTheSameModel() throws Exception {
+        write( "Sum", "import ee.ioc.cs.vsle.api.ProgramContext;\n"
+                + "public class Sum {\n"
+                + "    /*@ specification Sum {\n"
+                + "        int n, a, p, r;\n"
+                + "        n -> a {id};\n"
+                + "        a, n -> p {rest};\n"
+                + "        a, p -> r {add};\n"
+                + "    }@*/\n"
+                + "    public int id(int n) { return n; }\n"
+                + "    public int add(int a, int p) { return a + p; }\n"
+                + "    public int rest(int a, int n) {\n"
+                + "        return n == 0 ? 0 : (Integer) ProgramContext.computeModel(\"Sum\",\n"
+                + "                new String[] { \"n\" }, new String[] { \"r\" }, new Object[] { n - 1 })[0];\n"
+                + "    }\n"
+                + "}\n" );
+        assertEquals( 15, scheme().computeModel( "Sum",
+                new String[] { "n" }, new String[] { "r" }, new Object[] { 5 }, true )[0] );
     }
 
     private void write( String className, String source ) throws Exception {
