@@ -104,6 +104,17 @@ public class AxiomsTest extends AbstractParserTest {
   }
 
   @Test
+  public void testAxiom_withCircularContexts() {
+    specificationSourceProvider.add("A", wrapSpec("int x, y, z; x -> y {f}; [A |- x -> y] -> z {m};", "A"));
+    specificationSourceProvider.add("B", wrapSpec("int x, y, z; x -> y {f}; [C |- x -> y] -> z {m};", "B"));
+    specificationSourceProvider.add("C", wrapSpec("int x, y, z; x -> y {f}; [B |- x -> y] -> z {m};", "C"));
+    for (String circular : vars("A", "B")) {
+      String spec = "int r;\n [" + circular + " |- x -> y] -> r {m};";
+      assertThrows(SpecParseException.class, () -> loadSpec(spec));
+    }
+  }
+
+  @Test
   public void testAxiomNoInputs_withSubtask() {
     String spec = "int a, b, x, y;\n [x -> y] -> b {m};";
     AnnotatedClass ac = loadSpec(spec);

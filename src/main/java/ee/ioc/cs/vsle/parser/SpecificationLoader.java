@@ -69,7 +69,16 @@ public class SpecificationLoader {
 	//TODO: Recursive specifications...
 	public AnnotatedClass getSpecification(String specificationName) throws SpecificationNotFoundException{
 		if(!specificationByName.containsKey(specificationName)){
-			loadSpecification(sourceProvider.getSource(specificationName), specificationName);
+			String source = sourceProvider.getSource(specificationName);
+			specificationByName.put(specificationName, null); // being loaded
+			try {
+				loadSpecification(source, specificationName);
+			} finally {
+				specificationByName.remove(specificationName, null);
+			}
+		} else if(specificationByName.get(specificationName) == null) {
+			throw new SpecParseException("The specification of class " + specificationName
+					+ " uses itself, directly or through other classes");
 		}
 		
 		AnnotatedClass annotatedClass = specificationByName.get(specificationName);
