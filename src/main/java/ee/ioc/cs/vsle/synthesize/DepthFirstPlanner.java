@@ -288,7 +288,7 @@ public class DepthFirstPlanner implements IPlanner {
         
         try {
 
-            Set<Rel> relsWithSubtasks = new LinkedHashSet<Rel>( problem.getRelsWithSubtasks() );
+            Set<Rel> relsWithSubtasks = problem.getRelsWithSubtasks();
             
             if( isIncremental ) {
                 int incrementalDepth = 0;
@@ -357,8 +357,6 @@ public class DepthFirstPlanner implements IPlanner {
 
         Set<Rel> relsWithSubtasksCopy = new LinkedHashSet<Rel>( relsWithSubtasks );
 
-        Set<Rel> relsWithSubtasksToRemove = new LinkedHashSet<Rel>();
-        
         boolean firstMLB = true;
         
         // start building Maximal Linear Branch (MLB)
@@ -501,7 +499,7 @@ public class DepthFirstPlanner implements IPlanner {
                     //////////////////////DEPENDENT SUBTASK//////////////////////////////////////
                     else {
                         // lets clone the environment
-                        PlanningContext newContext = prepareNewContext( context, subtask );
+                        PlanningContext newContext = prepareNewContext( context, algorithm, subtask );
                         
                         sbtAlgorithm = new EvaluationAlgorithm();
                         
@@ -579,11 +577,6 @@ public class DepthFirstPlanner implements IPlanner {
                         logger.debug(p(depth) + "Updating the problem graph and continuing building new MLB");
                     }
 
-                    //this is used for incremental dfs
-                    if( depth == 0 ) {
-                        relsWithSubtasksToRemove.add( subtaskRel );
-                    }
-                    
                     continue MLB;
 
                 }
@@ -602,22 +595,15 @@ public class DepthFirstPlanner implements IPlanner {
             break MLB;
         }
         
-        //incremental dfs, remove solved subtasks
-        if( depth == 0 ) {
-            relsWithSubtasks.removeAll( relsWithSubtasksToRemove );
-        }
-        
         return false;
     }
 
-    private PlanningContext prepareNewContext( PlanningContext context, Rel subtask ) {
+    private PlanningContext prepareNewContext( PlanningContext context, EvaluationAlgorithm algorithm, Rel subtask ) {
         
-        PlanningContext newContext = context.getCopy();
         // [x->y] assume x is known
         Set<Var> allSubtaskInputs = new LinkedHashSet<Var>();
         unfoldVarsToSet( subtask.getInputs(), allSubtaskInputs );
-        newContext.getKnownVars().addAll( allSubtaskInputs );
-        newContext.getFoundVars().addAll( allSubtaskInputs );
+        PlanningContext newContext = context.enterSubtask( allSubtaskInputs, algorithm );
         Set<Var> goals = new LinkedHashSet<Var>();
         unfoldVarsToSet( subtask.getOutputs(), goals );
         newContext.addGoals( goals );

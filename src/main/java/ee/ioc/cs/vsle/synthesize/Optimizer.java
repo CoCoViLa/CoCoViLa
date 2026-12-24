@@ -41,10 +41,10 @@ public class Optimizer {
 	 @param goals the variables which the algorithm has to calculate (other branches are removed)
 	 */   
     public static void optimize( PlanningContext context, EvaluationAlgorithm algorithm ) {
-    	optimize( context, algorithm, new HashSet<Var>( context.getAllGoals() ), "" );
+    	optimize( context, algorithm, new HashSet<Var>( context.getAllGoals() ), context.getSubtaskInputs(), "" );
     }
     
-	private static void optimize( PlanningContext context, EvaluationAlgorithm algorithm, Set<Var> goals, String p ) {
+	private static void optimize( PlanningContext context, EvaluationAlgorithm algorithm, Set<Var> goals, Set<Var> subtaskInputs, String p ) {
 		Rel rel;
 		PlanningResult res;
 		EvaluationAlgorithm removeThese = new EvaluationAlgorithm();
@@ -58,6 +58,8 @@ public class Optimizer {
             rel = res.getRel();
 			logger.debug( p + "Rel from algorithm: " + rel );
 			boolean relIsNeeded = false;
+			// a subtask gets its inputs from its caller
+			goals.removeAll( subtaskInputs );
 
 			Set<Var> outputs = new LinkedHashSet<Var>();
 			CodeGenerator.unfoldVarsToSet(rel.getOutputs(), outputs);
@@ -79,7 +81,10 @@ public class Optimizer {
 						HashSet<Var> subGoals = new HashSet<Var>();
 						CodeGenerator.unfoldVarsToSet( subtask.getOutputs(), subGoals );
 						// the problem object is required only on the top level
-						optimize( null, res.getSubtaskAlgorithm( subtask ), subGoals, incPrefix( p ) );
+						Set<Var> subInputs = new HashSet<Var>();
+						CodeGenerator.unfoldVarsToSet( subtask.getInputs(), subInputs );
+						optimize( null, res.getSubtaskAlgorithm( subtask ), subGoals, subInputs, incPrefix( p ) );
+						subGoals.removeAll( subInputs );
 						logger.debug(p + "Finished optimizing subtask: " + subtask);
 						logger.debug( p + "Required inputs from upper level: " + subGoals);
 
