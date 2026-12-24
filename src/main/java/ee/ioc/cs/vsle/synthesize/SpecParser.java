@@ -34,6 +34,7 @@ import ee.ioc.cs.vsle.editor.RuntimeProperties;
 import ee.ioc.cs.vsle.equations.EquationSolver;
 import ee.ioc.cs.vsle.equations.EquationSolver.Relation;
 import ee.ioc.cs.vsle.parser.JavaFileSourceProvider;
+import ee.ioc.cs.vsle.parser.SpecificationNotFoundException;
 import ee.ioc.cs.vsle.parser.SpecificationSourceProvider;
 import ee.ioc.cs.vsle.table.Table;
 import ee.ioc.cs.vsle.util.FileFuncs;
@@ -748,7 +749,9 @@ public class SpecParser {
      */
     public static void parseSpecClass(String className, String path, ClassList classList) throws SpecParseException {
 
-        new SpecParser(path).checkSpecClass(null, null, classList, className);
+        if ( !new SpecParser(path).checkSpecClass(null, null, classList, className) ) {
+            throw new SpecificationNotFoundException( "Specification of class " + className + " not found in " + path );
+        }
     }
     
     /**
@@ -995,7 +998,13 @@ public class SpecParser {
 
     private boolean isSpecClass( String type ) {
 
-        String source = specSourceProvider.getSource(type);
+        String source;
+        try {
+            source = specSourceProvider.getSource(type);
+        } catch ( SpecificationNotFoundException e ) {
+            // not a class of the package, e.g. int or String
+            return false;
+        }
         return source != null && source.matches( "(?s).*specification +" + type + ".*" );
     }
 
