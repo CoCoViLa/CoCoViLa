@@ -119,6 +119,12 @@ public class Optimizer {
 			    context.getFoundVars().removeAll( outputs );
 			}
 		}
+		if( context != null ) {
+			// relations that are kept may introduce the same vars
+			for (PlanningResult kept : algorithm) {
+				CodeGenerator.unfoldVarsToSet( kept.getRel().getOutputs(), context.getFoundVars() );
+			}
+		}
 		logger.debug( p + "Optimized Algorithm: " + algorithm );
 	}
 	

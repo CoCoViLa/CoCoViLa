@@ -249,6 +249,44 @@ public class SynthesisTest {
         assertEquals(2.0, program.get("c.r"));
     }
 
+    /**
+     * The optimizer removes {fa}, as {g} also gives a. This does not make
+     * the goal a unsolved (issue #146).
+     */
+    @Test
+    public void independentSubtaskIsSolvedWhenTwoRelationsGiveAGoal() throws Throwable {
+        component("N", """
+                class N {
+                    /*@ specification N {
+                        int x, a, b, c;
+                        alias (int) al = (a, b);
+                        x -> a {fa};
+                        a -> c {k};
+                        x -> al {g};
+                    }@*/
+                    int fa(int x) { return 1; }
+                    int k(int a) { return a * 10; }
+                    int[] g(int x) { return new int[] { 2, 7 }; }
+                }
+                """);
+        component("V", """
+                class V {
+                    /*@ specification V {
+                        int r;
+                        [N |- x -> a, b, c] -> r {m};
+                    }@*/
+                    int m(Subtask s) {
+                        Object[] out = s.run(new Object[] { 1 });
+                        return 100 * (Integer) out[0] + 10 * (Integer) out[1] + (Integer) out[2];
+                    }
+                }
+                """);
+
+        SynthesizedProgram program = synthesize(root("V v;\n-> v.r;"), false).run();
+
+        assertEquals(290, program.get("v.r"));
+    }
+
     @Test
     public void typedAliasIsPassedAsTypedArray() throws Throwable {
         component("Sum",
