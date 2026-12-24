@@ -112,7 +112,7 @@ class Rel {
 
     Collection<SubtaskRel> getSubtasks() {
         if( subtasks == null )
-            subtasks = new LinkedHashSet<SubtaskRel>();
+            subtasks = new ArrayList<SubtaskRel>();
         return subtasks;
     }
 

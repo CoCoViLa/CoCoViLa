@@ -232,7 +232,7 @@ public class SpecParser {
                         String[] subInputs = singleSubtaskMatcher.group( 3 ).trim().split( " *, *", -1 );
                         String[] subOutputs = singleSubtaskMatcher.group( 4 ).trim().split( " *, *", -1 );
                         
-                        st.getSubtasks().put( subtaskString, new String[][] { new String[] { context }, subInputs, subOutputs } );
+                        st.getSubtasks().add( Map.entry( subtaskString, new String[][] { new String[] { context }, subInputs, subOutputs } ) );
                     } else {
                         return new LineType( LineType.TYPE_ERROR, null, line );
                     }
@@ -668,9 +668,10 @@ public class SpecParser {
                         
                         if ( statement.getSubtasks().size() != 0 ) {
 
-                            for ( String subtaskString : statement.getSubtasks().keySet() ) {
+                            for ( Map.Entry<String, String[][]> entry : statement.getSubtasks() ) {
 
-                                String[][] stuff = statement.getSubtasks().get( subtaskString );
+                                String subtaskString = entry.getKey();
+                                String[][] stuff = entry.getValue();
 
                                 Collection<ClassField> varsForSubtask = annClass.getFields();
                                 SubtaskClassRelation subtask;

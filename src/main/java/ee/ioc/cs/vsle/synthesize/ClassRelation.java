@@ -22,6 +22,7 @@ package ee.ioc.cs.vsle.synthesize;
 
 import static ee.ioc.cs.vsle.synthesize.SpecParser.getVar;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.regex.Matcher;
@@ -57,7 +58,7 @@ public class ClassRelation {
 			.compile("^\\(([\\._A-Za-z0-9]+)\\)$");
 
 	protected Collection<ClassField> inputs = new LinkedHashSet<ClassField>();
-	private Collection<SubtaskClassRelation> subtasks = new LinkedHashSet<SubtaskClassRelation>();
+	private Collection<SubtaskClassRelation> subtasks = new ArrayList<SubtaskClassRelation>();
 	protected Collection<ClassField> outputs = new LinkedHashSet<ClassField>();
 	private Collection<ClassField> exceptions = new LinkedHashSet<ClassField>();
   private Collection<StatementAnnotation> annotations;
