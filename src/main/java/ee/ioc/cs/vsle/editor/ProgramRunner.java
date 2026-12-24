@@ -549,6 +549,10 @@ public class ProgramRunner {
             if(cacheCompiledModel) {
                 hash = calcHashForSubtask( contextClassName, inputNames, outputNames );
                 genObj = getFromCache( hash );
+                if ( genObj != null ) {
+                    // the object holds the values of its call, which may still be running
+                    genObj = genObj.getClass().newInstance();
+                }
             }
             
             if ( genObj == null ) {
