@@ -48,8 +48,9 @@ import java.util.stream.Collectors;
  * at the start of the program, and the last one counts. So an axiom is left out
  * if later ones set all its outputs.
  * <p>
- * An independent subtask is planned in a context of its own. It becomes a
- * separate problem, and the relation that uses it is written without it.
+ * An independent subtask is planned in a context of its own, so it becomes a
+ * separate problem. {@code independent} of a relation has the positions of these
+ * problems. The {@code plan} is null if the main plan does not need it.
  */
 final class PlanExport {
 
@@ -150,7 +151,11 @@ final class PlanExport {
     String toJson(EvaluationAlgorithm plan, boolean computeAll) {
         Map<SubtaskRel, String> subproblems = new LinkedHashMap<>();
         String main = problemJson(plan, computeAll, subproblems);
-        List<String> problems = new ArrayList<>(subproblems.values());
+        List<String> problems = new ArrayList<>();
+        for (Map.Entry<SubtaskRel, PlanExport> entry : independent.entrySet()) {
+            String used = subproblems.get(entry.getKey());
+            problems.add(used != null ? used : entry.getValue().problemJson(null, false, subproblems));
+        }
         problems.add(main);
         return "{\"name\":" + string(name) + ",\n\"problems\":[\n" + String.join(",\n", problems) + "\n]}\n";
     }
@@ -159,7 +164,7 @@ final class PlanExport {
         // What the planner says the plan computes, and the goals it did not reach.
         Set<Var> found = elements(problem.getCurrentContext().getFoundVars());
         // The optimizer removes the outputs of an overridden default from the found variables.
-        for (PlanningResult step : plan) {
+        for (PlanningResult step : plan == null ? new EvaluationAlgorithm() : plan) {
             found.addAll(elements(step.getRel().getOutputs()));
         }
         Set<Var> computed = new LinkedHashSet<>(computeAll ? found : goals);
@@ -172,7 +177,7 @@ final class PlanExport {
                 + ",\n\"goals\":" + computed.stream().map(this::id).sorted()
                         .map(String::valueOf).collect(Collectors.joining(",", "[", "]"))
                 + ",\n\"missed\":" + ids(missed)
-                + ",\n\"plan\":" + lines(steps(plan, subproblems)) + "}";
+                + ",\n\"plan\":" + (plan == null ? "null" : lines(steps(plan, subproblems))) + "}";
         // Last, as all the attributes have their numbers now.
         return "{\"name\":" + string(name) + ",\n\"attributes\":" + lines(attributes.keySet().stream()
                 .map(v -> string(v.getFullName())).collect(Collectors.toList())) + rest;
@@ -180,12 +185,15 @@ final class PlanExport {
 
     private String relation(Rel rel) {
         String method = rel.getMethod() == null ? rel.getDeclaration() : rel.getMethod();
+        List<SubtaskRel> positions = new ArrayList<>(independent.keySet());
         return "{\"method\":" + string(rel.getParent().getFullName() + ": " + method)
                 + ",\"inputs\":" + ids(elements(rel.getInputs()))
                 + ",\"outputs\":" + ids(elements(rel.getOutputs()))
                 + ",\"subtasks\":[" + rel.getSubtasks().stream().filter(s -> !s.isIndependent())
                 .map(s -> "{\"inputs\":" + ids(elements(s.getInputs()))
                         + ",\"outputs\":" + ids(elements(s.getOutputs())) + "}")
+                .collect(Collectors.joining(",")) + "],\"independent\":[" + rel.getSubtasks().stream()
+                .filter(SubtaskRel::isIndependent).map(s -> Integer.toString(positions.indexOf(s)))
                 .collect(Collectors.joining(",")) + "]}";
     }
 
