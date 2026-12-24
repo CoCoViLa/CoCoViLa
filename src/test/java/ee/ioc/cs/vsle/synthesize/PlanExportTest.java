@@ -44,7 +44,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 public class PlanExportTest {
 
-    private static final String PLANS_PROPERTY = "cocovila.plans";
+    static final String PLANS_PROPERTY = "cocovila.plans";
 
     @TempDir
     Path packageDir;
