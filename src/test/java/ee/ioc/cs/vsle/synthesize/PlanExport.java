@@ -57,7 +57,7 @@ final class PlanExport {
     public static final class Planner implements IPlanner {
 
         private static volatile String name;
-        private static volatile String json;
+        private static volatile String[] result;
 
         public static Planner getInstance() {
             return new Planner();
@@ -65,10 +65,12 @@ final class PlanExport {
 
         @Override
         public EvaluationAlgorithm invokePlaning(Problem problem, boolean computeAll) {
+            // Read before planning: after a timeout, the next call replaces it.
+            String[] result = Planner.result;
             // Planning changes the problem, so it is read before.
             PlanExport export = new PlanExport(name, problem);
             EvaluationAlgorithm plan = DepthFirstPlanner.getInstance().invokePlaning(problem, computeAll);
-            json = export.toJson(plan, computeAll);
+            result[0] = export.toJson(plan, computeAll);
             return plan;
         }
 
@@ -91,14 +93,15 @@ final class PlanExport {
         PlannerFactory factory = PlannerFactory.getInstance();
         Class<? extends IPlanner> before = factory.getCurrentPlannerClass();
         Planner.name = name;
-        Planner.json = null;
+        String[] result = new String[1];
+        Planner.result = result;
         factory.setCurrentPlannerClass(Planner.class);
         try {
             synthesis.run();
         } finally {
             factory.setCurrentPlannerClass(before);
         }
-        return Planner.json;
+        return result[0];
     }
 
     private final String name;
@@ -155,6 +158,10 @@ final class PlanExport {
     private String problemJson(EvaluationAlgorithm plan, boolean computeAll, Map<SubtaskRel, String> subproblems) {
         // What the planner says the plan computes, and the goals it did not reach.
         Set<Var> found = elements(problem.getCurrentContext().getFoundVars());
+        // The optimizer removes the outputs of an overridden default from the found variables.
+        for (PlanningResult step : plan) {
+            found.addAll(elements(step.getRel().getOutputs()));
+        }
         Set<Var> computed = new LinkedHashSet<>(computeAll ? found : goals);
         computed.retainAll(found);
         computed.removeAll(given);

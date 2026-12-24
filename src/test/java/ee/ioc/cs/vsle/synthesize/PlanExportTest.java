@@ -146,6 +146,32 @@ public class PlanExportTest {
     }
 
     @Test
+    public void goalWithOverriddenDefaultIsComputed() throws IOException {
+        component("Dflt", """
+                double x;
+                x = 1;""");
+
+        assertEquals("""
+                {"name":"test",
+                "problems":[
+                {"name":"test",
+                "attributes":[
+                "d.x"
+                ],
+                "relations":[
+                {"method":"this: d.x = 2","inputs":[],"outputs":[0],"subtasks":[]}
+                ],
+                "given":[],
+                "goals":[0],
+                "missed":[],
+                "plan":[
+                {"relation":0,"bodies":[]}
+                ]}
+                ]}
+                """, export("Dflt d; d.x = 2; -> d.x;", false));
+    }
+
+    @Test
     public void independentSubtaskIsAProblemOfItsOwn() throws IOException {
         component("Ctx", """
                 double a, b;
