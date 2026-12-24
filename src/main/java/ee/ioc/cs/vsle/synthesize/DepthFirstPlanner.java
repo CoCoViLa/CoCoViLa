@@ -335,7 +335,6 @@ public class DepthFirstPlanner implements IPlanner {
                 logger.debug("Fininshed dfs");
 
             maxDepth = maxDepthBackup;
-            indSubtasks.clear();
         }
 
         if ( isSubtaskLoggingOn() )

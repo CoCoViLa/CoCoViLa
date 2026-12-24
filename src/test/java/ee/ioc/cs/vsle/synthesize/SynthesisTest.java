@@ -193,6 +193,62 @@ public class SynthesisTest {
         assertEquals(120.0, (Double) program.get("x.f"), 0);
     }
 
+    /**
+     * An independent subtask is planned once. Its plan must still be there after
+     * another independent subtask with a subtask of its own (issue #145).
+     */
+    @Test
+    public void independentSubtaskIsReusedAfterAnotherWithItsOwnSubtask() throws Throwable {
+        component("C1", """
+                class C1 {
+                    /*@ specification C1 {
+                        double x, y;
+                        x -> y {f};
+                    }@*/
+                    double f(double x) { return x + 1; }
+                }
+                """);
+        component("C2", """
+                class C2 {
+                    /*@ specification C2 {
+                        double u, v, p, q;
+                        [p -> q], u -> v {h};
+                        p -> q {f};
+                    }@*/
+                    double f(double p) { return p; }
+                    double h(Subtask s, double u) { return u + (Double) s.run(new Object[] { 1.0 })[0]; }
+                }
+                """);
+        component("UseC1", """
+                class UseC1 {
+                    /*@ specification UseC1 {
+                        double r;
+                        [C1 |- x -> y] -> r {m};
+                    }@*/
+                    double m(Subtask s) { return (Double) s.run(new Object[] { 1.0 })[0]; }
+                }
+                """);
+        component("UseC2", """
+                class UseC2 {
+                    /*@ specification UseC2 {
+                        double r;
+                        [C2 |- u -> v] -> r {m};
+                    }@*/
+                    double m(Subtask s) { return (Double) s.run(new Object[] { 5.0 })[0]; }
+                }
+                """);
+
+        SynthesizedProgram program = synthesize(root(
+                "UseC1 a;\n" +
+                "UseC2 b;\n" +
+                "UseC1 c;\n" +
+                "-> a.r, b.r, c.r;"), false).run();
+
+        assertEquals(2.0, program.get("a.r"));
+        assertEquals(6.0, program.get("b.r"));
+        assertEquals(2.0, program.get("c.r"));
+    }
+
     @Test
     public void typedAliasIsPassedAsTypedArray() throws Throwable {
         component("Sum",
