@@ -92,6 +92,26 @@ public class PlanningResult {
         return read;
     }
 
+    /**
+     * @return variables that the bodies of the dependent subtasks of this step compute
+     */
+    Set<Var> getVarsComputedInBodies() {
+        Set<Var> computed = new HashSet<Var>();
+        if ( solutions == null ) {
+            return computed;
+        }
+        for ( SubtaskRel subtask : solutions.keySet() ) {
+            if ( subtask.isIndependent() ) {
+                continue;
+            }
+            for ( PlanningResult step : solutions.get( subtask ) ) {
+                CodeGenerator.unfoldVarsToSet( step.getRel().getOutputs(), computed );
+                computed.addAll( step.getVarsComputedInBodies() );
+            }
+        }
+        return computed;
+    }
+
     @Override
     public String toString() {
         return rel.toString();// + ", solutions=" + solutions + "]";
