@@ -1036,7 +1036,7 @@ public class CodeGenerator {
                             String varName;
 
                             if ( var.getField().isAlias() ) {
-                                String aliasTmpFromInput = getRelAliasTmpName( var, varNameSubstitutions, false );
+                                String aliasTmpFromInput = cg.getAliasTmpName( var.getName() );
 
                                 declarations.append( cg.getVarsToAlias(
                                         var, aliasTmpFromInput ) );
