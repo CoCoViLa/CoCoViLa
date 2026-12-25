@@ -379,6 +379,31 @@ public class SynthesisTest {
         assertEquals(6.0, (Double) program.get("s.total"), 0);
     }
 
+    /** The alias p is an argument itself and also an element of the argument q. */
+    @Test
+    public void aliasIsPassedTogetherWithAnAliasThatContainsIt() throws Throwable {
+        component("Nested",
+                "class Nested {\n" +
+                "    /*@ specification Nested {\n" +
+                "        double a, b, c, r;\n" +
+                "        alias (double) p = (a, b);\n" +
+                "        alias q = (p, c);\n" +
+                "        p, q -> r {f};\n" +
+                "    }@*/\n" +
+                "    double f(double[] p, Object[] q) {\n" +
+                "        return p[0] + 10 * ((double[]) q[0])[1] + 100 * (Double) q[1];\n" +
+                "    }\n" +
+                "}\n");
+
+        SynthesizedProgram program = synthesize(root(
+                "Nested n;\n" +
+                "n.a = 1;\n" +
+                "n.b = 2;\n" +
+                "n.c = 3;"), true).run();
+
+        assertEquals(321.0, program.get("n.r"));
+    }
+
     @Test
     public void untypedAliasIsPassedAsObjectArray() throws Throwable {
         component("Describe",
