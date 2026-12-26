@@ -120,9 +120,7 @@ public class PlanningContext {
     PlanningContext enterSubtask( Set<Var> inputs, EvaluationAlgorithm algorithm ) {
         PlanningContext body = getCopy();
         body.outerSteps.addAll( algorithm );
-        if ( !Collections.disjoint( inputs, foundVars ) ) {
-            body.forgetValuesComputedFrom( inputs );
-        }
+        body.forgetValuesComputedFrom( inputs );
         body.subtaskInputs.addAll( inputs );
         body.knownVars.addAll( inputs );
         body.foundVars.addAll( inputs );
@@ -138,7 +136,9 @@ public class PlanningContext {
         for ( Iterator<PlanningResult> steps = outerSteps.iterator(); steps.hasNext(); ) {
             PlanningResult step = steps.next();
             Set<Var> read = step.getVarsRead();
-            if ( !Collections.disjoint( read, changed ) ) {
+            if ( !Collections.disjoint( read, changed )
+                    // a body that computes an input does not compute it when it is given
+                    || !Collections.disjoint( step.getVarsComputedInBodies(), inputs ) ) {
                 Set<Var> outputs = new LinkedHashSet<Var>();
                 CodeGenerator.unfoldVarsToSet( step.getRel().getOutputs(), outputs );
                 // a value that the step only updates cannot be computed again by it

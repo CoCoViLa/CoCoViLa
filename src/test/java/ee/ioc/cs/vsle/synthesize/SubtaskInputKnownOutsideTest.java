@@ -111,6 +111,30 @@ public class SubtaskInputKnownOutsideTest {
         assertEquals(101.0, run("c.x = 3;", computeAll).get("c.r"));
     }
 
+    /** The body of the first subtask computes t, which is given in the second one: s is 3 * 10 there. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "[n -> t] -> s {sum}; [t -> s] -> r {at10};",
+            "[t -> s] -> r {at10}; [n -> t] -> s {sum};" })
+    public void valueComputedWithASubtaskThatComputesTheInput(String subtasks) throws Throwable {
+        component("""
+                double n, t, s, r;
+                n -> t {twice};
+                """ + subtasks, """
+                double twice(double n) { return 2 * n; }
+                double sum(Subtask s) {
+                    double sum = 0;
+                    for (double n = 1; n <= 3; n++) sum += (Double) s.run(new Object[] { n })[0];
+                    return sum;
+                }
+                """);
+
+        assertEquals(30.0, run("", false).get("c.r"));
+        SynthesizedProgram all = run("", true);
+        assertEquals(30.0, all.get("c.r"));
+        assertEquals(12.0, all.get("c.s"));
+    }
+
     /** The first subtask binds x itself, so z does not depend on the value of x outside. */
     @ParameterizedTest
     @ValueSource(booleans = { true, false })
