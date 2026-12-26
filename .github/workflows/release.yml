@@ -112,6 +112,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # the runner's own Java 17, used otherwise, can be an older update
+          check-latest: true
 
       - uses: actions/download-artifact@v8
         with:
